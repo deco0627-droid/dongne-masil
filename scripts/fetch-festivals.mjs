@@ -7,11 +7,12 @@ import { fromApi, buildFestivals } from '../lib/core.js';
 const KEY = process.env.DATA_GO_KR_KEY;
 if (!KEY) { console.error('DATA_GO_KR_KEY 가 없습니다'); process.exit(1); }
 
+const getText = async u => { for (let t = 1; ; t++) { try { const r = await fetch(u); return await r.text(); } catch (e) { if (t >= 4) throw e; await new Promise(z => setTimeout(z, 3000 * t)); } } };
 const all = [];
-for (let page = 1; page < 30; page++) {
+for (let page = 1; page < 100; page++) {
   const u = new URL('https://api.data.go.kr/openapi/tn_pubr_public_cltur_fstvl_api');
-  u.search = new URLSearchParams({ serviceKey: KEY, type: 'json', pageNo: page, numOfRows: 500 });
-  const txt = await (await fetch(u)).text();
+  u.search = new URLSearchParams({ serviceKey: KEY, type: 'json', pageNo: page, numOfRows: 100 });
+  const txt = await getText(u);
   let j; try { j = JSON.parse(txt); } catch { throw new Error('JSON 아님: ' + txt.slice(0, 200)); }
   const root = j.response || j, body = root.body;
   if (!body) throw new Error(root.header?.resultMsg || txt.slice(0, 200));

@@ -16,11 +16,12 @@ const FIELDS = {
 };
 const pick = (it, names) => { for (const n of names) if (it[n] != null) return String(it[n]).trim(); return ''; };
 
+const getText = async u => { for (let t = 1; ; t++) { try { const r = await fetch(u); return await r.text(); } catch (e) { if (t >= 4) throw e; await new Promise(z => setTimeout(z, 3000 * t)); } } };
 const all = [];
-for (let page = 1; page < 20; page++) {
+for (let page = 1; page < 100; page++) {
   const u = new URL('https://api.data.go.kr/openapi/tn_pubr_public_trdit_mrkt_api');
-  u.search = new URLSearchParams({ serviceKey: KEY, type: 'json', pageNo: page, numOfRows: 500 });
-  const res = await fetch(u), txt = await res.text();
+  u.search = new URLSearchParams({ serviceKey: KEY, type: 'json', pageNo: page, numOfRows: 100 });
+  const txt = await getText(u);
   let j; try { j = JSON.parse(txt); } catch { throw new Error('JSON 아님: ' + txt.slice(0, 200)); }
   const root = j.response || j, body = root.body;
   if (!body) throw new Error(root.header?.resultMsg || txt.slice(0, 200));
