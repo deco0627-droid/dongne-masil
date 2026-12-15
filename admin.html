@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>동네마실 관리자</title>
+<meta name="claude:search" content="동네마실 앱의 관리자 페이지입니다. 공공데이터포털에서 받은 전통시장·문화축제 CSV를 올리면 브라우저에서 앱용 데이터로 변환해 미리 보고, GitHub 저장소에 바로 반영합니다. 자동 업데이트 상태도 확인할 수 있습니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6efe6,#1d1714);--card:light-dark(#fff,#2a231e);--line:light-dark(#eadccb,#3d342d);--ink:light-dark(#2a211b,#f3ebe2);--sub:light-dark(#76695e,#b9aa9b);--gam:#e5582e;--ok:light-dark(#2f6b4f,#7cc49d);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif}
+header{background:var(--gam);color:#fff;padding:20px max(16px,5vw)}
+h1{font:34px/1.1 Jua,sans-serif;margin:0}header p{margin:4px 0 0}
+main{max-width:880px;margin:0 auto;padding:16px max(16px,4vw) 60px;display:grid;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+h2{font:22px/1.2 Jua,sans-serif;margin:0 0 8px}
+label{display:block;font-weight:700;margin:10px 0 4px}
+input,select{font:16px inherit;width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+button{font:inherit;font-weight:700;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--gam);border-color:var(--gam);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gam);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:24px;text-align:center;color:var(--sub);margin-top:10px}
+.drop.on{border-color:var(--gam);color:var(--gam)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
+.stat div{background:var(--bg);border-radius:12px;padding:10px}.stat b{display:block;font-size:24px}.stat span{font-size:13px;color:var(--sub)}
+.scroll{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+.msg{margin-top:10px;font-weight:700}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.note{font-size:14px;color:var(--sub)}
+ol{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<header><h1>동네마실 관리자</h1><p>공공데이터 CSV를 올려 앱 데이터를 바꿉니다</p></header>
+<main>
+<section>
+  <h2>자동 업데이트 상태</h2>
+  <div class="stat" id="status"><div><b>…</b><span>불러오는 중</span></div></div>
+  <p class="note">날씨는 3시간마다, 축제는 매일 아침 GitHub Actions가 받아 옵니다. 저장소 Settings → Secrets → Actions 에 <b>DATA_GO_KR_KEY</b>(공공데이터포털 인증키)를 넣으면 시작됩니다.</p>
+</section>
+
+<section>
+  <h2>1. CSV 올리기</h2>
+  <label for="kind">데이터 종류</label>
+  <select id="kind">
+    <option value="markets">전국전통시장표준데이터 (5일장, 1년에 한 번)</option>
+    <option value="festivals">전국문화축제표준데이터 (축제, 수동 보충용)</option>
+  </select>
+  <p class="note" id="kindNote"></p>
+  <div class="drop" id="drop">여기에 CSV 파일을 끌어다 놓거나<br><input type="file" id="file" accept=".csv,text/csv" style="max-width:320px;margin-top:8px"></div>
+  <div id="result"></div>
+</section>
+
+<section>
+  <h2>2. 저장소에 반영</h2>
+  <p class="note">GitHub 개인 토큰(Fine-grained, 이 저장소의 Contents 읽기·쓰기 권한)이 필요합니다. 토큰은 이 기기 브라우저에만 저장됩니다.</p>
+  <div class="grid">
+    <div><label for="owner">계정</label><input id="owner" placeholder="GitHub 아이디"></div>
+    <div><label for="repo">저장소</label><input id="repo" value="dongne-masil"></div>
+    <div><label for="branch">브랜치</label><input id="branch" value="main"></div>
+  </div>
+  <label for="token">토큰</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+  <div class="row"><button class="pri" id="push" disabled>저장소에 반영</button><button id="copy" disabled>JSON 복사</button></div>
+  <p class="msg" id="msg" role="status"></p>
+</section>
+</main>
+<script type="module">
+import { decode, toRecords, buildMarkets, buildFestivals } from './lib/core.js';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get: k => { try { return localStorage.getItem('masil.admin.' + k) || '' } catch { return '' } }, set: (k, v) => { try { localStorage.setItem('masil.admin.' + k, v) } catch {} } };
+for (const k of ['owner', 'repo', 'branch', 'token']) { const el = $('#' + k); el.value = store.get(k) || el.value; el.addEventListener('change', () => store.set(k, el.value.trim())); }
+
+const NOTES = {
+  markets: '<a href="https://www.data.go.kr/data/15012894/standard.do" target="_blank" rel="noopener">공공데이터포털 전국전통시장표준데이터</a>에서 CSV를 받으세요. 갱신주기는 연간입니다.',
+  festivals: '<a href="https://www.data.go.kr/data/15013104/standard.do" target="_blank" rel="noopener">공공데이터포털 전국문화축제표준데이터</a>에서 CSV를 받으세요. 자동 업데이트가 켜져 있으면 따로 올리지 않아도 됩니다. 올린 축제는 연도별 기록에도 쌓입니다.'
+};
+const showNote = () => $('#kindNote').innerHTML = NOTES[$('#kind').value];
+$('#kind').addEventListener('change', () => { showNote(); out = null; $('#result').innerHTML = ''; btns(); });
+showNote();
+
+let out = null; // { files: {path: object}, summary }
+const btns = () => { $('#push').disabled = !out; $('#copy').disabled = !out; };
+
+async function getJSON(path) { try { const r = await fetch(path + '?t=' + Date.now()); return r.ok ? r.json() : null } catch { return null } }
+
+async function handle(file) {
+  const kind = $('#kind').value;
+  const recs = toRecords(decode(new Uint8Array(await file.arrayBuffer())));
+  if (!recs.length) return fail('CSV에서 행을 찾지 못했어요.');
+  if (kind === 'markets') {
+    if (!('시장개설주기' in recs[0])) return fail('전통시장 CSV가 아닌 것 같아요. "시장개설주기" 열이 없어요.');
+    const r = buildMarkets(recs);
+    out = { files: { 'data/markets.json': r.data } };
+    const by = count(r.data.markets);
+    $('#result').innerHTML = `<div class="stat"><div><b>${r.kept}</b><span>5일장</span></div><div><b>${r.skipped}</b><span>제외(상설장 등)</span></div><div><b>${esc(r.data.updated) || '-'}</b><span>데이터 기준일</span></div>${by}</div>
+      ${table(['시장', '지역', '장날', '주소'], r.data.markets.slice(0, 8).map(m => [m.n, m.r, m.d.join('·'), m.a]))}`;
+  } else {
+    if (!('축제명' in recs[0])) return fail('축제 CSV가 아닌 것 같아요. "축제명" 열이 없어요.');
+    const archive = (await getJSON('data/festival-archive.json')) || {};
+    const r = buildFestivals(recs, archive);
+    out = { files: { 'data/festivals.json': r.data, 'data/festival-archive.json': r.archive } };
+    $('#result').innerHTML = `<div class="stat"><div><b>${r.kept}</b><span>축제</span></div><div><b>${Object.keys(r.archive).length}</b><span>연도별 기록</span></div><div><b>${esc(r.data.updated) || '-'}</b><span>데이터 기준일</span></div>${count(r.data.items)}</div>
+      ${table(['축제', '지역', '기간', '장소'], r.data.items.slice(0, 8).map(f => [f.n, f.r, f.start + ' ~ ' + f.end, f.place]))}`;
+  }
+  msg('변환했어요. 아래에서 저장소에 반영하세요.', 'ok'); btns();
+}
+const count = list => { const c = {}; list.forEach(x => c[x.r] = (c[x.r] || 0) + 1); return Object.entries(c).map(([k, v]) => `<div><b>${v}</b><span>${esc(k)}</span></div>`).join(''); };
+const table = (h, rows) => `<div class="scroll"><table><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">앞의 8건만 보여요.</p>`;
+const msg = (t, cls = '') => { $('#msg').textContent = t; $('#msg').className = 'msg ' + cls; };
+const fail = t => { out = null; btns(); $('#result').innerHTML = `<p class="msg bad">${esc(t)}</p>`; };
+
+$('#file').addEventListener('change', e => e.target.files[0] && handle(e.target.files[0]));
+const drop = $('#drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); e.dataTransfer.files[0] && handle(e.dataTransfer.files[0]); });
+
+const b64 = s => { const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(r); };
+async function put(path, obj) {
+  const o = $('#owner').value.trim(), r = $('#repo').value.trim(), br = $('#branch').value.trim(), t = $('#token').value.trim();
+  const api = `https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}/contents/${path}`;
+  const h = { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' };
+  const cur = await fetch(api + '?ref=' + encodeURIComponent(br), { headers: h });
+  const sha = cur.ok ? (await cur.json()).sha : undefined;
+  const res = await fetch(api, { method: 'PUT', headers: h, body: JSON.stringify({ message: `관리자 업로드: ${path}`, content: b64(JSON.stringify(obj)), branch: br, sha }) });
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${(await res.json().catch(() => ({}))).message || ''}`);
+}
+$('#push').addEventListener('click', async () => {
+  if (!$('#owner').value.trim() || !$('#token').value.trim()) return msg('계정과 토큰을 넣어 주세요.', 'bad');
+  $('#push').disabled = true; msg('반영 중…');
+  try { for (const [p, o] of Object.entries(out.files)) await put(p, o); msg('반영했어요. 1~2분 뒤 앱에 나타나요.', 'ok'); }
+  catch (e) { msg('실패: ' + e.message + ' (이 페이지가 GitHub Pages에서 열려 있어야 해요)', 'bad'); }
+  $('#push').disabled = false;
+});
+$('#copy').addEventListener('click', async () => {
+  const [p, o] = Object.entries(out.files)[0];
+  try { await navigator.clipboard.writeText(JSON.stringify(o)); msg(`${p} 내용을 복사했어요.`, 'ok'); } catch { msg('복사할 수 없어요.', 'bad'); }
+});
+
+// 상태
+const [mk, fe, we] = await Promise.all(['data/markets.json', 'data/festivals.json', 'data/weather.json'].map(getJSON));
+const ago = s => { if (!s) return '-'; const d = new Date(s); return isNaN(d) ? s : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+$('#status').innerHTML = [
+  [mk ? mk.markets.length + '곳' : '없음', '5일장 · ' + (mk?.updated || '-')],
+  [fe ? fe.items.length + '건' : '없음', '축제 · ' + (fe?.updated || '-')],
+  [we ? (we.sample ? '예시' : ago(we.updated)) : '없음', we?.sample ? '날씨 · 아직 실제 예보 아님' : '날씨 업데이트']
+].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+</script>
+</body>
+</html>
