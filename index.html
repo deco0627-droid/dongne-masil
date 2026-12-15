@@ -294,6 +294,7 @@ const WALKS=[
  {id:'w51',n:'소산오름 편백나무 숲길',r:'',a:'제주 제주시 아라동',km:0,s:'숲길',wash:false,info:'아라동 역사문화탐방길 2코스(산천단~소산오름~편백쉼터). 편백숲에서 맨발로 걷는 사람이 늘고 있다.',src:[S1('서울신문','https://m.seoul.co.kr/news/2023/09/15/20230915500028')]},
  {id:'w52',n:'소양면 황토 맨발걷기 체험장',r:'',a:'전북 완주군 소양면',km:0,s:'황토',wash:false,info:'행정복지센터 옛 분수대 자리에 만든 330㎡ 황토 체험장(2024년 6월 개장).',src:[S1('전북일보','https://www.jjan.kr/article/20240607580015')]},
  {id:'w53',n:'V랜드공원 황토맨발길',r:'',a:'전남 강진군 강진읍',km:0,s:'황토',wash:false,info:'강진 V랜드공원 안의 황토 맨발길.',src:[S1('위키트리','https://www.wikitree.co.kr/articles/957204')]},
+ {id:'w54',n:'여월 꽃 양묘장 실내 맨발길',r:'',a:'경기 부천시 오정구 여월동',km:0.16,s:'실내',wash:false,info:'시가 꽃을 키우는 양묘장 비닐하우스 안에 만든 160m 순환 맨발길(폭 1m). 겨울(12월~3월 초)에만 열고 매일 오전 10시~오후 4시. 해마다 운영 여부를 부천시에 확인하세요.',src:[S1('내일신문','https://www.localnaeil.com/News/View/652180')]},
 ];
 // 축제 데이터가 아직 없을 때 보여 줄 예시
 const EV_SAMPLE=[
@@ -344,7 +345,7 @@ const skyIco=sky=>{const s=sky||'';
  if(/구름/.test(s))return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="15" cy="15" r="7" fill="#f6b73c"/><path d="M12 31a6 6 0 0 1 1.6-11.8A8 8 0 0 1 29 21a5 5 0 0 1 0 10z" fill="#dfe5ea"/></svg>';
  return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="8" fill="#f6b73c"/><g stroke="#f6b73c" stroke-width="2.5" stroke-linecap="round"><path d="M20 5v4M20 31v4M5 20h4M31 20h4M9.4 9.4l2.8 2.8M27.8 27.8l2.8 2.8M9.4 30.6l2.8-2.8M27.8 12.2l2.8-2.8"/></g></svg>'};
 const dot=sc=>sc?`<i class="${sc.s>=75?'g':sc.s>=50?'m':'b'}"></i>`:'';
-const why1=sc=>sc.s<75&&sc.why[0]!=='다니기 좋아요'?' · '+esc(sc.why[0]):'';
+const why1=sc=>sc.walk?' · '+esc(sc.why[0]):sc.s<75&&sc.why[0]!=='다니기 좋아요'?' · '+esc(sc.why[0]):'';
 const pill=(name,sc)=>sc?`<span class="sc">${dot(sc)}${name} ${sc.label}${why1(sc)}</span>`:'';
 const windTxt=v=>v==null?'':v<4?'약함':v<9?'약간 강함':v<14?'강함':'매우 강함';
 const wxSummary=w=>`${esc(w.sky)} · ${Math.round(w.tmin)}° / ${Math.round(w.tmax)}° · 강수 ${w.pop}%${w.wind!=null?` · 바람 ${w.wind}m/s (${windTxt(w.wind)})`:''}`;
