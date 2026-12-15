@@ -139,6 +139,19 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 nav a[aria-current=page]{color:var(--gam);font-weight:700}
 dialog{border:0;padding:0;width:100%;max-width:520px;margin:auto auto 0;border-radius:24px 24px 0 0;background:var(--app);color:var(--ink);max-height:88vh}
 dialog::backdrop{background:#0008}
+dialog.full{margin:0 auto;height:100dvh;max-height:100dvh;border-radius:0;overscroll-behavior:contain}
+.rvtop{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;background:var(--app);padding:10px 0;border-bottom:1px solid var(--line)}
+.rvtop>div{flex:1;display:grid}.rvtop b{font:22px/1.2 Jua,sans-serif}.rvtop small{color:var(--sub);font-size:13px}
+.rvtop .back{all:unset;cursor:pointer;font-size:34px;line-height:1;padding:0 8px 4px}
+.rvtop .sm{min-height:40px;padding:0 14px;border-radius:12px;border:0;background:var(--gam);color:#fff;font-weight:700}
+.rvctl{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:12px 0}.rvctl select{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;font:inherit}
+.rvsz{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
+.rvpane{display:grid;gap:10px;touch-action:pan-y}.rvpane.in-next{animation:rvNext .28s ease-out}.rvpane.in-prev{animation:rvPrev .28s ease-out}
+@keyframes rvNext{from{transform:translateX(60px);opacity:0}}@keyframes rvPrev{from{transform:translateX(-60px);opacity:0}}
+.pager{display:flex;justify-content:center;gap:6px;margin-top:16px}
+.pager button{min-width:42px;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700}
+.pager button[aria-current=page]{background:var(--gam);border-color:var(--gam);color:#fff}.pager button:disabled{opacity:.35}
+.more.rvopen{color:var(--gam);font-weight:700}
 .sheet{padding:10px 20px 28px}
 .grab:focus{outline:none}
 .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
@@ -218,6 +231,7 @@ h4 small{font-weight:400;color:var(--sub)}
   <a href="#saved" data-v="saved"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>찜</a>
 </nav>
 <dialog id="sheet"><div class="sheet" id="sheetBody"></div></dialog>
+<dialog id="rvd" class="full" aria-label="후기 모아보기"><div class="sheet" id="rvBody"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <script type="module">
 import { weatherScore, SIDO, sidoOf, sggOf, mulddae, parseDays } from './lib/core.js';
@@ -509,12 +523,32 @@ const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':`${d.getFullYear()}.${d
 const flag=c=>/^[A-Z]{2}$/.test(c||'')?`<img class="flag" src="https://flagcdn.com/w40/${c.toLowerCase()}.png" alt="" width="20" height="15" loading="lazy">`:'';
 const who=(name,c,ts,vpn)=>`<b>${esc(name)}</b>${c?`<span class="ctry${c==='KR'?'':' abroad'}" title="${esc(regionName(c))}에서 접속해 쓴 글">${flag(c)}${esc(c)}</span>`:''}${vpn?`<span class="tag vpn" title="접속한 나라와 기기 설정(시간대·언어)이 서로 달라요. VPN이나 해외 우회 접속일 수 있어요.">VPN 의심</span>`:''}<span>${fmtDate(ts)}</span>`;
 const photosHtml=(list,alt)=>list?.length?`<div class="ph">${list.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy"></a>`).join('')}</div>`:'';
+const rvCard=r=>`<div class="rv"><div class="rvh">${who(r.name,r.country,r.ts,r.vpn)}${r.rating?`<span class="st" aria-label="별점 ${r.rating}점">${stars(r.rating)}</span>`:''}${r.cond?`<span class="tag hot">${esc(r.cond)}</span>`:''}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${photosHtml(r.photos,r.name+'님이 올린 사진')}<button class="rep" data-report="review:${esc(r.id)}">신고</button></div>`;
+const rvList=id=>COMM.reviews.filter(r=>r.target===id).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+const rvAvg=list=>{const rated=list.filter(r=>r.rating);return {n:rated.length,avg:rated.length?rated.reduce((s,r)=>s+r.rating,0)/rated.length:0}};
 function reviewBlock(x){
- const list=COMM.reviews.filter(r=>r.target===x.id).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
- const rated=list.filter(r=>r.rating),avg=rated.length?rated.reduce((s,r)=>s+r.rating,0)/rated.length:0;
- const body=!CFG.reviewApi?'<p class="note" style="margin:0">후기 기능을 준비하고 있어요.</p>':list.slice(0,S.rvAll===x.id?list.length:3).map(r=>`<div class="rv"><div class="rvh">${who(r.name,r.country,r.ts,r.vpn)}${r.rating?`<span class="st" aria-label="별점 ${r.rating}점">${stars(r.rating)}</span>`:''}${r.cond?`<span class="tag hot">${esc(r.cond)}</span>`:''}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${photosHtml(r.photos,r.name+'님이 올린 사진')}<button class="rep" data-report="review:${esc(r.id)}">신고</button></div>`).join('')+(list.length>3?`<button class="more" data-rvall="${x.id}">${S.rvAll===x.id?'최근 3개만 보기':`후기 ${list.length-3}개 더 보기`}</button>`:'')||'<p class="note" style="margin:0">아직 후기가 없어요. 첫 후기를 남겨 주세요.</p>';
- return `<h4>방문 후기${list.length?` <span class="st">${stars(Math.round(avg))}</span> <small>${rated.length?avg.toFixed(1)+'점 · ':''}${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-write="${x.id}">후기 쓰기 (사진 가능)</button>`:''}`;
+ const list=rvList(x.id),{n,avg}=rvAvg(list),many=list.length>=5;
+ const body=!CFG.reviewApi?'<p class="note" style="margin:0">후기 기능을 준비하고 있어요.</p>':list.slice(0,many?3:list.length).map(rvCard).join('')+(many?`<button class="more rvopen" data-rvpage="${x.id}">후기 ${list.length}개 모아보기 <span aria-hidden="true">›</span></button>`:'')||'<p class="note" style="margin:0">아직 후기가 없어요. 첫 후기를 남겨 주세요.</p>';
+ return `<h4>방문 후기${list.length?` <span class="st">${stars(Math.round(avg))}</span> <small>${n?avg.toFixed(1)+'점 · ':''}${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-write="${x.id}">후기 쓰기 (사진 가능)</button>`:''}`;
 }
+// ── 후기 모아보기 (쪽 넘기기) ──
+const RV={id:null,page:0,size:+store.get('rvsize',10)||10,sort:'new'};
+const RV_SIZES=[10,20,50,100];
+function openRv(id){RV.id=id;RV.page=0;renderRv('');if(!$('#rvd').open)$('#rvd').showModal();$('#rvd').scrollTop=0}
+function renderRv(dir){
+ const x=find(RV.id);if(!x)return;let list=rvList(RV.id);const {n,avg}=rvAvg(list);
+ if(RV.sort==='hi')list=[...list].sort((a,b)=>(b.rating||0)-(a.rating||0));else if(RV.sort==='lo')list=[...list].sort((a,b)=>(a.rating||9)-(b.rating||9));else if(RV.sort==='photo')list=list.filter(r=>r.photos?.length);
+ const pages=Math.max(1,Math.ceil(list.length/RV.size));RV.page=Math.min(RV.page,pages-1);
+ const cur=list.slice(RV.page*RV.size,(RV.page+1)*RV.size);
+ const lo=Math.max(0,Math.min(RV.page-2,pages-5)),nums=Array.from({length:Math.min(5,pages)},(_,i)=>lo+i);
+ $('#rvBody').innerHTML=`<header class="rvtop"><button class="back" data-rvclose="1" aria-label="닫기">‹</button><div><b>${esc(x.n)}</b><small><span class="st">${stars(Math.round(avg))}</span> ${n?avg.toFixed(1)+'점 · ':''}후기 ${rvList(RV.id).length}개</small></div><button class="pri sm" data-write="${x.id}">후기 쓰기</button></header>
+ <div class="rvctl"><select id="rvsort" aria-label="정렬">${[['new','최신순'],['hi','별점 높은순'],['lo','별점 낮은순'],['photo','사진 있는 후기']].map(([v,l])=>`<option value="${v}"${RV.sort===v?' selected':''}>${l}</option>`).join('')}</select>
+ <label class="rvsz">한 쪽에 <select id="rvsize" aria-label="한 쪽에 보일 후기 수">${RV_SIZES.map(v=>`<option${RV.size===v?' selected':''}>${v}</option>`).join('')}</select> 개</label></div>
+ <div class="rvpane ${dir?'in-'+dir:''}" id="rvpane">${cur.map(rvCard).join('')||'<p class="note">보여 줄 후기가 없어요.</p>'}</div>
+ <div class="pager" role="navigation" aria-label="후기 쪽 넘기기"><button data-rvgo="${RV.page-1}" ${RV.page?'':'disabled'} aria-label="이전 쪽">‹</button>${nums.map(i=>`<button data-rvgo="${i}" ${i===RV.page?'aria-current="page"':''}>${i+1}</button>`).join('')}<button data-rvgo="${RV.page+1}" ${RV.page<pages-1?'':'disabled'} aria-label="다음 쪽">›</button></div>
+ <p class="note" style="text-align:center;margin:4px 0 0">${RV.page+1} / ${pages}쪽 · 옆으로 밀어서 넘길 수 있어요</p>`;
+}
+function rvGo(p){const pages=Math.max(1,Math.ceil(rvList(RV.id).length/RV.size));if(p<0||p>=pages||p===RV.page)return;const dir=p>RV.page?'next':'prev';RV.page=p;renderRv(dir);$('#rvd').scrollTop=0}
 const STATUS_TXT=s=>s==='확인됨'||s==='공공데이터 일치'?'확인됨':'확인 전';
 function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts,p.vpn)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}<button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
 const ub=x=>x.user?`<span class="tag ${STATUS_TXT(x.user.status)==='확인됨'?'ok':'wait'}">주민 제보 · ${STATUS_TXT(x.user.status)}</span>`:'';
@@ -607,6 +641,11 @@ async function submitForm(form){
   if(form.id==='rf'||form.id==='xf')openSheet(S.form.id);else $('#sheet').close();
  }catch(e){$('#f-go').disabled=false;msg('올리지 못했어요. 잠시 후 다시 해 주세요.')}
 }
+{let sx=0,sy=0;const d=document.getElementById('rvd');
+ d.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ d.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)rvGo(RV.page+(dx<0?1:-1))});
+ d.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')rvGo(RV.page+1);if(e.key==='ArrowLeft')rvGo(RV.page-1)});
+ d.addEventListener('change',e=>{if(e.target.id==='rvsize'){RV.size=+e.target.value;store.set('rvsize',RV.size);RV.page=0;renderRv('')}if(e.target.id==='rvsort'){RV.sort=e.target.value;RV.page=0;renderRv('')}});}
 document.addEventListener('submit',e=>{if(['rf','pf','xf'].includes(e.target.id)){e.preventDefault();submitForm(e.target)}});
 const proposeBtn=kind=>CFG.reviewApi?`<button class="wbtn" data-propose="${kind}">우리 동네 ${KIND[kind]} 제보하기</button>`:'';
 
@@ -647,15 +686,17 @@ function openSheet(id){
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)}
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('button,dialog');if(!t)return;
- if(t.id==='sheet'){if(ev.target===t)t.close();return}
+ if(t.id==='sheet'||t.id==='rvd'){if(ev.target===t&&t.id==='sheet')t.close();return}
  const ds=t.dataset;
  if(ds.day){S.day=+ds.day;S.tday=null;render()}
  else if(ds.walkf){S.walkF=ds.walkf;render()}
  else if(ds.evf){S.evF=ds.evf;render()}
  else if(ds.coast){S.coast=ds.coast;render()}
- else if(ds.write){openWrite(ds.write)}
+ else if(ds.write){if($('#rvd').open)$('#rvd').close();openWrite(ds.write)}
  else if(ds.fix){openFix(ds.fix)}
- else if(ds.rvall){S.rvAll=S.rvAll===ds.rvall?null:ds.rvall;const y=$('#sheet').scrollTop;openSheet(ds.rvall);$('#sheet').scrollTop=y}
+ else if(ds.rvpage){openRv(ds.rvpage)}
+ else if(ds.rvclose){$('#rvd').close()}
+ else if(ds.rvgo!==undefined){rvGo(+ds.rvgo)}
  else if(ds.propose){openPlace(ds.propose)}
  else if(ds.closesheet){$('#sheet').close()}
  else if(ds.star){S.form.rating=+ds.star;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.star<=S.form.rating))}
