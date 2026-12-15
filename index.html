@@ -177,7 +177,9 @@ h4 small{font-weight:400;color:var(--sub)}
 .ph img{width:96px;height:96px;object-fit:cover;border-radius:10px;display:block}
 .rep{position:absolute;top:6px;right:6px;border:0;background:none;color:var(--sub);font-size:13px;min-height:36px;padding:0 6px;text-decoration:underline}
 .ub .rep{position:static;margin-top:6px;padding:0}
-.tag.abroad{background:light-dark(#e3eefc,#1e3350);color:light-dark(#1d5fa8,#9cc7ff)}
+.ctry{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px}.ctry.abroad{background:light-dark(#e3eefc,#1e3350);color:light-dark(#1d5fa8,#9cc7ff);padding:1px 8px;border-radius:999px}
+.flag{width:20px;height:15px;border-radius:2px;object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.tag.vpn{background:light-dark(#fdecc8,#4a3712);color:light-dark(#8a5a00,#ffd27a)}
 .fixes{display:grid;gap:8px}.fixes div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gam);border-radius:12px;padding:10px 12px;display:grid;gap:2px}.fixes small{color:var(--sub);font-size:12px}
 .fixbtn{color:var(--ink,inherit)!important;font-weight:600!important}
 .wbtn{width:100%;min-height:48px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;color:var(--gam)}
@@ -504,16 +506,17 @@ async function country(){if(myCountry!==null)return myCountry;try{const r=await 
 async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,client:cid})});return r.json()}
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
-const who=(name,c,ts)=>`<b>${esc(name)}</b>${c?(c==='KR'?`<span>${esc(regionName(c))}</span>`:`<span class="tag abroad" title="한국 밖에서 접속해 쓴 글">해외 · ${esc(regionName(c))}</span>`):''}<span>${fmtDate(ts)}</span>`;
+const flag=c=>/^[A-Z]{2}$/.test(c||'')?`<img class="flag" src="https://flagcdn.com/w40/${c.toLowerCase()}.png" alt="" width="20" height="15" loading="lazy">`:'';
+const who=(name,c,ts,vpn)=>`<b>${esc(name)}</b>${c?`<span class="ctry${c==='KR'?'':' abroad'}" title="${esc(regionName(c))}에서 접속해 쓴 글">${flag(c)}${esc(c)}</span>`:''}${vpn?`<span class="tag vpn" title="접속한 나라와 기기 설정(시간대·언어)이 서로 달라요. VPN이나 해외 우회 접속일 수 있어요.">VPN 의심</span>`:''}<span>${fmtDate(ts)}</span>`;
 const photosHtml=(list,alt)=>list?.length?`<div class="ph">${list.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy"></a>`).join('')}</div>`:'';
 function reviewBlock(x){
  const list=COMM.reviews.filter(r=>r.target===x.id).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
  const rated=list.filter(r=>r.rating),avg=rated.length?rated.reduce((s,r)=>s+r.rating,0)/rated.length:0;
- const body=!CFG.reviewApi?'<p class="note" style="margin:0">후기 기능을 준비하고 있어요.</p>':list.slice(0,S.rvAll===x.id?list.length:3).map(r=>`<div class="rv"><div class="rvh">${who(r.name,r.country,r.ts)}${r.rating?`<span class="st" aria-label="별점 ${r.rating}점">${stars(r.rating)}</span>`:''}${r.cond?`<span class="tag hot">${esc(r.cond)}</span>`:''}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${photosHtml(r.photos,r.name+'님이 올린 사진')}<button class="rep" data-report="review:${esc(r.id)}">신고</button></div>`).join('')+(list.length>3?`<button class="more" data-rvall="${x.id}">${S.rvAll===x.id?'최근 3개만 보기':`후기 ${list.length-3}개 더 보기`}</button>`:'')||'<p class="note" style="margin:0">아직 후기가 없어요. 첫 후기를 남겨 주세요.</p>';
+ const body=!CFG.reviewApi?'<p class="note" style="margin:0">후기 기능을 준비하고 있어요.</p>':list.slice(0,S.rvAll===x.id?list.length:3).map(r=>`<div class="rv"><div class="rvh">${who(r.name,r.country,r.ts,r.vpn)}${r.rating?`<span class="st" aria-label="별점 ${r.rating}점">${stars(r.rating)}</span>`:''}${r.cond?`<span class="tag hot">${esc(r.cond)}</span>`:''}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${photosHtml(r.photos,r.name+'님이 올린 사진')}<button class="rep" data-report="review:${esc(r.id)}">신고</button></div>`).join('')+(list.length>3?`<button class="more" data-rvall="${x.id}">${S.rvAll===x.id?'최근 3개만 보기':`후기 ${list.length-3}개 더 보기`}</button>`:'')||'<p class="note" style="margin:0">아직 후기가 없어요. 첫 후기를 남겨 주세요.</p>';
  return `<h4>방문 후기${list.length?` <span class="st">${stars(Math.round(avg))}</span> <small>${rated.length?avg.toFixed(1)+'점 · ':''}${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-write="${x.id}">후기 쓰기 (사진 가능)</button>`:''}`;
 }
 const STATUS_TXT=s=>s==='확인됨'||s==='공공데이터 일치'?'확인됨':'확인 전';
-function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}<button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
+function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts,p.vpn)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}<button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
 const ub=x=>x.user?`<span class="tag ${STATUS_TXT(x.user.status)==='확인됨'?'ok':'wait'}">주민 제보 · ${STATUS_TXT(x.user.status)}</span>`:'';
 function mergePlaces(){
  MARKETS=MARKETS.filter(x=>!x.user);WALKS.splice(0,WALKS.length,...WALKS.filter(x=>!x.user));EVENTS=EVENTS.filter(x=>!x.user);
@@ -539,7 +542,7 @@ function evalBlock(x){
 }
 const formTail=back=>`<label for="f-photo">사진 (최대 3장)</label><input id="f-photo" type="file" accept="image/*" multiple>
  <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
- <p class="note">욕설·비방·광고는 올라가지 않아요. 신고가 쌓이면 숨겨져요. 글쓴이 나라 이름이 함께 보이며, IP 주소는 저장하지 않아요.</p>
+ <p class="note">욕설·비방·광고는 올라가지 않아요. 신고가 쌓이면 숨겨져요. 글쓴이가 접속한 나라(국기)가 함께 보여요. VPN 등 우회 접속이 의심되면 표시돼요. IP 주소는 저장하지 않아요.</p>
  <p class="msg" id="f-msg" role="status"></p>
  <div class="acts"><button type="button" ${back}>취소</button><button class="pri" type="submit" id="f-go">올리기</button></div></form>`;
 function openWrite(id){
@@ -589,7 +592,7 @@ async function submitForm(form){
  const files=[...$('#f-photo').files].slice(0,3);$('#f-go').disabled=true;msg(files.length?'사진 줄이는 중…':'올리는 중…');
  try{
   const photos=[];for(const f of files)photos.push(await shrink(f));msg('올리는 중…');
-  const base={name,country:await country(),photos,website:form.website.value};store.set('nick',name);
+  const base={name,country:await country(),tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})(),lang:navigator.language||'',photos,website:form.website.value};store.set('nick',name);
   let r;
   if(form.id==='xf'){const text=$('#f-text').value.trim();if(!text&&!photos.length){$('#f-go').disabled=false;return msg('사진이나 바른 내용을 넣어 주세요.')}
    const x=find(S.form.id);r=await api({action:'fix',...base,target:S.form.id,targetName:x.n,field:S.form.field||'기타',text})}

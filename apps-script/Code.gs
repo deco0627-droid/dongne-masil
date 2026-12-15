@@ -17,13 +17,14 @@
  *  - 정보 수정 제보(사진으로 운영시간 등 알려 주기): '정보수정' 탭. 관리자 페이지에서 고친 내용을 적고 '반영'하면 앱에 바로 보입니다.
  *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
  *  - 금칙어: 기본 목록 + 관리자 페이지 '금칙어'에서 추가한 단어(스크립트 속성 BAD_EXTRA)
+ *  - VPN 의심: 접속 나라(KR 등)와 기기 시간대·언어가 어긋나면 vpn=TRUE. 시간대(tz)만 저장.
  *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
  */
 
 const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
-const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review'];
-const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review'];
-const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client'];
+const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
+const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
+const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client', 'tz', 'vpn'];
 const SHEET = { review: '후기', place: '제보', fix: '정보수정' };
 const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
 
@@ -58,10 +59,10 @@ function doGet(e) {
   const cache = CacheService.getScriptCache(), hit = cache.get('list');
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
   const reviews = rows('후기').filter(r => isTrue(r.public) && state(r) === 'shown').map(r => ({
-    id: r.id, ts: r.ts, target: r.target, name: r.name, country: r.country, rating: +r.rating || 0, cond: r.cond, text: r.text,
+    id: r.id, ts: r.ts, target: r.target, name: r.name, country: r.country, rating: +r.rating || 0, cond: r.cond, text: r.text, vpn: isTrue(r.vpn),
     photos: String(r.photos || '').split(' ').filter(Boolean) }));
   const places = rows('제보').filter(r => state(r) === 'shown' && r.status !== '반려').map(r => ({
-    id: r.id, ts: r.ts, kind: r.kind, n: r.n, a: r.a, detail: safeJson(r.detail), src: r.src, name: r.name, country: r.country, status: r.status,
+    id: r.id, ts: r.ts, kind: r.kind, n: r.n, a: r.a, detail: safeJson(r.detail), src: r.src, name: r.name, country: r.country, status: r.status, vpn: isTrue(r.vpn),
     photos: String(r.photos || '').split(' ').filter(Boolean) }));
   const fixes = rows('정보수정').filter(r => r.status === '반영' && r.answer).map(r => ({ id: r.id, ts: r.ts, target: r.target, field: r.field, answer: r.answer, name: r.name }));
   const out = JSON.stringify({ ok: true, reviews, places, fixes });
@@ -89,7 +90,7 @@ function adminList(key) {
   if (!isAdmin(key)) return json({ ok: false, msg: '관리자 키가 맞지 않아요.' });
   const pick = (r, kind) => ({ kind, id: r.id, ts: r.ts, name: r.name, country: r.country, reports: +r.reports || 0, review: r.review || '', state: state(r),
     title: kind === 'review' ? (r.targetName || r.target) : r.n, text: kind === 'review' ? r.text : (r.a + ' · ' + (safeJson(r.detail).info || '')),
-    photos: String(r.photos || '').split(' ').filter(Boolean), status: r.status || '' });
+    photos: String(r.photos || '').split(' ').filter(Boolean), status: r.status || '', tz: r.tz || '', vpn: isTrue(r.vpn) });
   const rv = rows('후기'), pl = rows('제보'), fx = rows('정보수정');
   const today = new Date().toISOString().slice(0, 10), isToday = r => String(r.ts instanceof Date ? r.ts.toISOString() : r.ts).slice(0, 10) === today;
   return json({ ok: true,
@@ -100,7 +101,7 @@ function adminList(key) {
     recent: rv.filter(r => isTrue(r.public) && state(r) === 'shown').slice(-50).reverse().map(r => pick(r, 'review')),
     privateReviews: rv.filter(r => !isTrue(r.public) && state(r) !== 'removed').map(r => pick(r, 'review')),
     pending: pl.filter(r => r.status === '확인 대기' && state(r) !== 'removed').map(r => pick(r, 'place')),
-    fixes: fx.filter(r => r.status === '확인 대기').map(r => ({ kind: 'fix', id: r.id, ts: r.ts, name: r.name, country: r.country, reports: 0, title: (r.targetName || r.target) + ' · ' + r.field, field: r.field, text: r.text,
+    fixes: fx.filter(r => r.status === '확인 대기').map(r => ({ kind: 'fix', id: r.id, ts: r.ts, name: r.name, country: r.country, reports: 0, title: (r.targetName || r.target) + ' · ' + r.field, field: r.field, text: r.text, tz: r.tz || '', vpn: isTrue(r.vpn),
       photos: String(r.photos || '').split(' ').filter(Boolean) })) });
 }
 function moderate(b) {
@@ -135,7 +136,7 @@ function addReview(b) {
   const photos = savePhotos(b.photos);
   const id = Utilities.getUuid().slice(0, 8);
   append('후기', REVIEW_COLS, { id, ts: new Date().toISOString(), target, targetName: clip(b.targetName, 80), name, country: clip(b.country, 2).toUpperCase(),
-    rating: Math.max(0, Math.min(5, +b.rating || 0)), cond: clip(b.cond, 20), text, photos: photos.join(' '), public: b.public !== false, reports: 0, hidden: false, client: clip(b.client, 40) });
+    rating: Math.max(0, Math.min(5, +b.rating || 0)), cond: clip(b.cond, 20), text, photos: photos.join(' '), public: b.public !== false, reports: 0, hidden: false, client: clip(b.client, 40), ...net(b) });
   return { ok: true, id, msg: b.public === false ? '관리자에게만 전달했어요.' : '후기를 올렸어요.' };
 }
 
@@ -149,7 +150,7 @@ function addFix(b) {
   const photos = savePhotos(b.photos);
   const id = Utilities.getUuid().slice(0, 8);
   append('정보수정', FIX_COLS, { id, ts: new Date().toISOString(), target, targetName: clip(b.targetName, 80), field, text, photos: photos.join(' '),
-    name, country: clip(b.country, 2).toUpperCase(), status: '확인 대기', answer: '', client: clip(b.client, 40) });
+    name, country: clip(b.country, 2).toUpperCase(), status: '확인 대기', answer: '', client: clip(b.client, 40), ...net(b) });
   return { ok: true, id, msg: '고마워요! 관리자가 확인한 뒤 반영할게요.' };
 }
 
@@ -164,7 +165,7 @@ function addPlace(b) {
   const id = Utilities.getUuid().slice(0, 8);
   const status = matchesPublic(kind, n) ? '공공데이터 일치' : '확인 대기';
   append('제보', PLACE_COLS, { id, ts: new Date().toISOString(), kind, n, a, detail: JSON.stringify(cleanDetail(detail)), src, photos: photos.join(' '),
-    name, country: clip(b.country, 2).toUpperCase(), status, reports: 0, hidden: false, client: clip(b.client, 40) });
+    name, country: clip(b.country, 2).toUpperCase(), status, reports: 0, hidden: false, client: clip(b.client, 40), ...net(b) });
   return { ok: true, id, status, msg: status === '공공데이터 일치' ? '공공데이터와 일치해서 바로 올렸어요.' : '올렸어요. 확인 전까지 주민 제보로 표시돼요.' };
 }
 
@@ -212,6 +213,13 @@ function cleanDetail(d) {
   ['days', 'start', 'end', 'soil', 'info', 'tel'].forEach(k => { if (d[k] != null) o[k] = clip(String(d[k]), k === 'info' ? 400 : 40); });
   if (d.wash != null) o.wash = !!d.wash;
   return o;
+}
+// VPN·우회 접속 의심: 접속 나라와 기기 설정(시간대·언어)이 어긋나면 표시. IP 는 받지 않는다.
+function net(b) {
+  const c = clip(b.country, 2).toUpperCase(), tz = clip(b.tz, 40);
+  // 한국 접속인데 기기 시간대가 외국 → 외국 기기가 한국 우회 / 외국 접속인데 기기 시간대가 서울 → 한국 기기가 해외 우회
+  const vpn = !!c && !!tz && (c === 'KR' ? tz !== 'Asia/Seoul' : tz === 'Asia/Seoul');
+  return { tz, vpn };
 }
 function extraWords() { return String(PropertiesService.getScriptProperties().getProperty('BAD_EXTRA') || '').split(',').map(w => w.trim()).filter(Boolean); }
 function check(t) {
