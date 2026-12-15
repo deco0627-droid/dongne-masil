@@ -11,10 +11,13 @@ const all = [];
 for (let page = 1; page < 30; page++) {
   const u = new URL('https://api.data.go.kr/openapi/tn_pubr_public_cltur_fstvl_api');
   u.search = new URLSearchParams({ serviceKey: KEY, type: 'json', pageNo: page, numOfRows: 500 });
-  const j = await (await fetch(u)).json();
-  const body = j?.response?.body;
-  if (j?.response?.header?.resultCode !== '00' && !body) throw new Error(j?.response?.header?.resultMsg || '응답 오류');
-  const items = body?.items || [];
+  const txt = await (await fetch(u)).text();
+  let j; try { j = JSON.parse(txt); } catch { throw new Error('JSON 아님: ' + txt.slice(0, 200)); }
+  const root = j.response || j, body = root.body;
+  if (!body) throw new Error(root.header?.resultMsg || txt.slice(0, 200));
+  const raw = body.items?.item ?? body.items ?? [];
+  const items = Array.isArray(raw) ? raw : [raw];
+  if (page === 1) console.log('필드:', Object.keys(items[0] || {}).join(','));
   all.push(...items);
   if (all.length >= +body.totalCount || !items.length) break;
 }

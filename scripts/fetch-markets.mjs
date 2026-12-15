@@ -22,9 +22,10 @@ for (let page = 1; page < 20; page++) {
   u.search = new URLSearchParams({ serviceKey: KEY, type: 'json', pageNo: page, numOfRows: 500 });
   const res = await fetch(u), txt = await res.text();
   let j; try { j = JSON.parse(txt); } catch { throw new Error('JSON 아님: ' + txt.slice(0, 200)); }
-  const body = j?.response?.body;
-  if (!body) throw new Error(j?.response?.header?.resultMsg || txt.slice(0, 200));
-  const items = body.items || [];
+  const root = j.response || j, body = root.body;
+  if (!body) throw new Error(root.header?.resultMsg || txt.slice(0, 200));
+  const raw = body.items?.item ?? body.items ?? [];
+  const items = Array.isArray(raw) ? raw : [raw];
   if (page === 1) console.log('필드:', Object.keys(items[0] || {}).join(','));
   all.push(...items);
   if (all.length >= +body.totalCount || !items.length) break;
