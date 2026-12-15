@@ -29,6 +29,11 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/fetch-weather.mjs
+      - name: 미세먼지·자외선
+        if: env.HAS_KEY == 'true'
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/fetch-air.mjs || echo "미세먼지·자외선 실패, 기존 데이터 유지"
       - name: 축제 (하루 한 번)
         if: env.HAS_KEY == 'true' && (github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch')
         env:

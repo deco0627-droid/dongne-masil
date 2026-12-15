@@ -1,0 +1,195 @@
+/**
+ * 동네마실 후기·제보 서버 (Google Apps Script, 시트에 연결된 스크립트)
+ *
+ * 설치
+ *  1. 새 구글 시트 → 확장 프로그램 → Apps Script → 이 코드 전체를 붙여넣고 저장
+ *  2. 위쪽 함수 선택에서 setup 을 고르고 ▶ 실행 (권한 허용) → 시트 탭과 사진 폴더가 만들어짐
+ *  3. 배포 → 새 배포 → 유형: 웹 앱 / 실행: 나 / 액세스: 모든 사용자 → 배포
+ *  4. 나온 웹 앱 URL 을 동네마실 data/config.json 의 reviewApi 에 넣기
+ *
+ * 관리
+ *  - 신고 2건 → 자동 숨김, 관리자 페이지 '신고함'에 올라감
+ *  - 관리자가 '괜찮음' → 다시 공개. 이후 신고가 10건 이상이면 다시 숨기고 신고함으로
+ *  - 두 번째 확인에서 '계속 공개' → 더는 자동으로 숨기지 않음 / '삭제' → 내림
+ *  - setup 실행 기록(로그)에 나오는 관리자 키를 관리자 페이지에 넣으면 신고함·비공개 후기를 볼 수 있습니다.
+ *  - 시트에서 직접 hidden 칸을 TRUE 로 바꿔도 숨겨집니다.
+ *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 확인됨 / 반려 (반려는 앱에서 숨김)
+ *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
+ */
+
+const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
+const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review'];
+const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review'];
+const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
+
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  [['후기', REVIEW_COLS], ['제보', PLACE_COLS]].forEach(([name, cols]) => {
+    const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }
+    else { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; cols.forEach(c => { if (!head.includes(c)) sh.getRange(1, sh.getLastColumn() + 1).setValue(c); }); }
+  });
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('FOLDER')) props.setProperty('FOLDER', DriveApp.createFolder('동네마실 사진').getId());
+  if (!props.getProperty('ADMIN_KEY')) props.setProperty('ADMIN_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 16));
+  Logger.log('관리자 키: ' + props.getProperty('ADMIN_KEY'));
+  return '준비 완료';
+}
+
+// 보이는지: 신고 2건 숨김 → 관리자 괜찮음 → 10건이면 다시 숨김 → 계속 공개면 고정
+function state(r) {
+  if (isTrue(r.hidden) || r.review === '삭제') return 'removed';
+  const n = +r.reports || 0;
+  if (r.review === '계속 공개') return 'shown';
+  if (r.review === '괜찮음') return n >= 10 ? 'recheck' : 'shown';
+  return n >= 2 ? 'reported' : 'shown';
+}
+const isAdmin = k => k && k === PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
+
+function doGet(e) {
+  const action = (e && e.parameter.action) || 'list';
+  if (action === 'admin') return adminList(e.parameter.key);
+  if (action !== 'list') return json({ ok: false, msg: '알 수 없는 요청' });
+  const cache = CacheService.getScriptCache(), hit = cache.get('list');
+  if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+  const reviews = rows('후기').filter(r => isTrue(r.public) && state(r) === 'shown').map(r => ({
+    id: r.id, ts: r.ts, target: r.target, name: r.name, country: r.country, rating: +r.rating || 0, cond: r.cond, text: r.text,
+    photos: String(r.photos || '').split(' ').filter(Boolean) }));
+  const places = rows('제보').filter(r => state(r) === 'shown' && r.status !== '반려').map(r => ({
+    id: r.id, ts: r.ts, kind: r.kind, n: r.n, a: r.a, detail: safeJson(r.detail), src: r.src, name: r.name, country: r.country, status: r.status,
+    photos: String(r.photos || '').split(' ').filter(Boolean) }));
+  const out = JSON.stringify({ ok: true, reviews, places });
+  try { cache.put('list', out, 60); } catch (err) {}
+  return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  let b; try { b = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, msg: '잘못된 요청' }); }
+  if (b.website) return json({ ok: true }); // 봇 함정 칸
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (b.action === 'report') return report(b);
+    if (b.action === 'moderate') return moderate(b);
+    const client = clip(b.client, 40);
+    const cache = CacheService.getScriptCache();
+    if (client && cache.get('rate:' + client)) return json({ ok: false, msg: '잠시 후에 다시 올려 주세요.' });
+    const res = b.action === 'review' ? addReview(b) : b.action === 'place' ? addPlace(b) : { ok: false, msg: '알 수 없는 요청' };
+    if (res.ok) { if (client) cache.put('rate:' + client, '1', 30); cache.remove('list'); }
+    return json(res);
+  } finally { lock.releaseLock(); }
+}
+
+function adminList(key) {
+  if (!isAdmin(key)) return json({ ok: false, msg: '관리자 키가 맞지 않아요.' });
+  const pick = (r, kind) => ({ kind, id: r.id, ts: r.ts, name: r.name, country: r.country, reports: +r.reports || 0, review: r.review || '', state: state(r),
+    title: kind === 'review' ? (r.targetName || r.target) : r.n, text: kind === 'review' ? r.text : (r.a + ' · ' + (safeJson(r.detail).info || '')),
+    photos: String(r.photos || '').split(' ').filter(Boolean), status: r.status || '' });
+  const rv = rows('후기'), pl = rows('제보');
+  return json({ ok: true,
+    reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
+    privateReviews: rv.filter(r => !isTrue(r.public) && state(r) !== 'removed').map(r => pick(r, 'review')),
+    pending: pl.filter(r => r.status === '확인 대기' && state(r) !== 'removed').map(r => pick(r, 'place')) });
+}
+function moderate(b) {
+  if (!isAdmin(b.key)) return json({ ok: false, msg: '관리자 키가 맞지 않아요.' });
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(b.kind === 'place' ? '제보' : '후기');
+  const data = sh.getDataRange().getValues(), head = data[0];
+  for (let i = 1; i < data.length; i++) if (String(data[i][0]) === String(b.id)) {
+    const set = (c, v) => sh.getRange(i + 1, head.indexOf(c) + 1).setValue(v);
+    if (b.decision === 'ok') set('review', data[i][head.indexOf('review')] === '괜찮음' ? '계속 공개' : '괜찮음');
+    else if (b.decision === 'delete') set('review', '삭제');
+    else if (b.decision === 'verify') set('status', '확인됨');
+    else if (b.decision === 'reject') set('status', '반려');
+    CacheService.getScriptCache().remove('list');
+    return json({ ok: true });
+  }
+  return json({ ok: false, msg: '찾을 수 없어요.' });
+}
+
+function addReview(b) {
+  const name = clip(b.name, 20), text = clip(b.text, 800), target = clip(b.target, 60);
+  if (!name || !target) return { ok: false, msg: '닉네임을 적어 주세요.' };
+  if (!text && !(b.photos || []).length) return { ok: false, msg: '내용이나 사진을 넣어 주세요.' };
+  const bad = check(name + ' ' + text); if (bad) return { ok: false, msg: bad };
+  if (/https?:\/\/|www\./i.test(text)) return { ok: false, msg: '후기에는 링크를 넣을 수 없어요.' };
+  const photos = savePhotos(b.photos);
+  const id = Utilities.getUuid().slice(0, 8);
+  append('후기', REVIEW_COLS, { id, ts: new Date().toISOString(), target, targetName: clip(b.targetName, 80), name, country: clip(b.country, 2).toUpperCase(),
+    rating: Math.max(0, Math.min(5, +b.rating || 0)), cond: clip(b.cond, 20), text, photos: photos.join(' '), public: b.public !== false, reports: 0, hidden: false, client: clip(b.client, 40) });
+  return { ok: true, id, msg: b.public === false ? '관리자에게만 전달했어요.' : '후기를 올렸어요.' };
+}
+
+function addPlace(b) {
+  const kind = ['market', 'walk', 'festival'].includes(b.kind) ? b.kind : '';
+  const n = clip(b.n, 60), a = clip(b.a, 100), name = clip(b.name, 20);
+  if (!kind || !n || !a || !name) return { ok: false, msg: '종류, 이름, 위치, 닉네임을 모두 적어 주세요.' };
+  const detail = b.detail || {};
+  const bad = check([n, a, name, detail.info || ''].join(' ')); if (bad) return { ok: false, msg: bad };
+  const src = /^https?:\/\//.test(b.src || '') ? clip(b.src, 300) : '';
+  const photos = savePhotos(b.photos);
+  const id = Utilities.getUuid().slice(0, 8);
+  const status = matchesPublic(kind, n) ? '공공데이터 일치' : '확인 대기';
+  append('제보', PLACE_COLS, { id, ts: new Date().toISOString(), kind, n, a, detail: JSON.stringify(cleanDetail(detail)), src, photos: photos.join(' '),
+    name, country: clip(b.country, 2).toUpperCase(), status, reports: 0, hidden: false, client: clip(b.client, 40) });
+  return { ok: true, id, status, msg: status === '공공데이터 일치' ? '공공데이터와 일치해서 바로 올렸어요.' : '올렸어요. 확인 전까지 주민 제보로 표시돼요.' };
+}
+
+function report(b) {
+  const cache = CacheService.getScriptCache(), rk = 'rep:' + clip(b.client, 40) + ':' + b.id;
+  if (b.client && cache.get(rk)) return json({ ok: true, msg: '이미 신고했어요.' });
+  if (b.client) cache.put(rk, '1', 21600);
+  const sheetName = b.kind === 'place' ? '제보' : '후기', sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const data = sh.getDataRange().getValues(), head = data[0], ci = head.indexOf('reports');
+  for (let i = 1; i < data.length; i++) if (String(data[i][0]) === String(b.id)) {
+    sh.getRange(i + 1, ci + 1).setValue((+data[i][ci] || 0) + 1);
+    CacheService.getScriptCache().remove('list');
+    return json({ ok: true, msg: '신고했어요. 관리자가 확인할게요.' });
+  }
+  return json({ ok: false, msg: '찾을 수 없어요.' });
+}
+
+// 공공데이터 이름과 맞는지 (공백·괄호 무시)
+function matchesPublic(kind, n) {
+  const file = { market: 'markets.json', festival: 'festivals.json', walk: 'walks-public.json' }[kind];
+  try {
+    const j = JSON.parse(UrlFetchApp.fetch(SITE + 'data/' + file, { muteHttpExceptions: true }).getContentText());
+    const list = j.markets || j.items || j.walks || [];
+    const norm = s => String(s).replace(/\(.*?\)|제?\s*\d+\s*회|20\d\d년?|\s/g, '');
+    const key = norm(n);
+    return list.some(x => { const k = norm(x.n); return k && (k === key || (key.length >= 3 && (k.includes(key) || key.includes(k)))); });
+  } catch (err) { return false; }
+}
+
+function savePhotos(list) {
+  const out = [];
+  (list || []).slice(0, 3).forEach((d, i) => {
+    const m = String(d).match(/^data:image\/(jpeg|png|webp);base64,(.+)$/);
+    if (!m || m[2].length > 2.5e6) return;
+    const folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER'));
+    const f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], Date.now() + '-' + i + '.' + m[1]));
+    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    out.push('https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w1200');
+  });
+  return out;
+}
+
+function cleanDetail(d) {
+  const o = {};
+  ['days', 'start', 'end', 'soil', 'info', 'tel'].forEach(k => { if (d[k] != null) o[k] = clip(String(d[k]), k === 'info' ? 400 : 40); });
+  if (d.wash != null) o.wash = !!d.wash;
+  return o;
+}
+function check(t) {
+  const s = String(t).toLowerCase().replace(/[\s.\-_*~!@#$%^&()0-9]/g, '');
+  return BAD.some(w => s.includes(w)) ? '욕설이나 비방 표현은 올릴 수 없어요.' : '';
+}
+function rows(name) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); if (!sh) return [];
+  const [head, ...data] = sh.getDataRange().getValues();
+  return data.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+}
+function append(name, cols, o) { SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name).appendRow(cols.map(c => o[c] ?? '')); }
+function clip(s, n) { return String(s || '').trim().slice(0, n); }
+function isTrue(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+function safeJson(s) { try { return JSON.parse(s); } catch (e) { return {}; } }
+function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

@@ -69,12 +69,14 @@ h2 button{margin-left:auto;font:14px "Noto Sans KR";background:none;border:0;col
 .hero .g{background:#2f6b4f}.hero .m{background:#b07a10}.hero .b{background:#b3261e}
 #q{width:100%;font:16px "Noto Sans KR",sans-serif;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);margin-top:4px}
 .days{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px;scroll-snap-type:x mandatory}
-.days button{flex:none;scroll-snap-align:start;width:60px;min-height:96px;border:1px solid var(--line);background:var(--card);border-radius:16px;display:grid;place-items:center;padding:6px 0;line-height:1.2}
+.days button{flex:none;scroll-snap-align:start;width:60px;min-height:112px;border:1px solid var(--line);background:var(--card);border-radius:16px;display:grid;place-items:center;padding:6px 0;line-height:1.2}
 .ym{margin:12px 0 0;font-weight:700;color:var(--sub)}
 .days em{font-style:normal;font-size:12px;font-weight:700;color:var(--gam)}
 .days button[aria-pressed=true] em{color:inherit}
 .days b{font-size:20px}.days span{font-size:13px;color:var(--sub)}
 .days svg{width:22px;height:22px}
+.days .tp{font-size:12px;color:var(--sub);white-space:nowrap}
+.days button[aria-pressed=true] .tp{color:inherit}
 .days button[aria-pressed=true]{background:var(--ink);color:var(--app);border-color:var(--ink)}
 .days button[aria-pressed=true] span{color:inherit}
 .days .sun span{color:#d33}
@@ -132,6 +134,33 @@ dialog::backdrop{background:#0008}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
 .acts button{min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700}
 .acts .pri{background:var(--gam);border-color:var(--gam);color:#fff}
+.item.user{border:2px dashed light-dark(#3a7bd5,#7fb0f0);background:light-dark(#f2f7ff,#1f2633)}
+.tag.wait{background:light-dark(#e3edfc,#24344d);color:light-dark(#1f5fb8,#a9c8f5)}
+.tag.ok{background:light-dark(#e2f0e7,#203a2d);color:var(--soil)}
+.rvs{display:grid;gap:8px}
+.rv,.ub{background:var(--bg);border-radius:14px;padding:10px 12px;position:relative}
+.ub{border:2px dashed light-dark(#3a7bd5,#7fb0f0)}
+.rvh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px;color:var(--sub);padding-right:44px}
+.rvh b{color:var(--ink);font-size:15px}
+.rv p,.ub p{margin:6px 0 0}
+.st{color:#e0a020;letter-spacing:1px}
+h4 small{font-weight:400;color:var(--sub)}
+.ph{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
+.ph img{width:96px;height:96px;object-fit:cover;border-radius:10px;display:block}
+.rep{position:absolute;top:6px;right:6px;border:0;background:none;color:var(--sub);font-size:13px;min-height:36px;padding:0 6px;text-decoration:underline}
+.ub .rep{position:static;margin-top:6px;padding:0}
+.wbtn{width:100%;min-height:48px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;color:var(--gam)}
+.frm{display:grid;gap:4px}
+.frm label,.frm legend{font-weight:700;font-size:15px;margin-top:8px}
+.frm input:not([type=radio]):not([type=checkbox]),.frm textarea,.frm select{font:16px "Noto Sans KR",sans-serif;width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.frm .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.frm .ck,.pub label{font-weight:400;display:flex;align-items:center;gap:8px;min-height:40px}
+.pub{border:0;padding:0;margin:0}
+.stars{display:flex;gap:4px}
+.stars button{border:0;background:none;font-size:30px;color:var(--line);min-width:44px;min-height:44px}
+.stars button[aria-pressed=true]{color:#e0a020}
+.hp{position:absolute;left:-9999px;width:1px;height:1px}
+.msg{min-height:1.4em;margin:6px 0 0;font-weight:700;color:var(--gam)}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--app);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -158,7 +187,7 @@ dialog::backdrop{background:#0008}
 <dialog id="sheet"><div class="sheet" id="sheetBody"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <script type="module">
-import { weatherScore, SIDO, sidoOf, sggOf, mulddae } from './lib/core.js';
+import { weatherScore, SIDO, sidoOf, sggOf, mulddae, parseDays } from './lib/core.js';
 {
 // 공공데이터를 못 불러올 때 쓰는 기본 장 (명물 설명은 공공데이터와 합쳐짐)
 let MARKETS=[
@@ -275,10 +304,16 @@ const skyIco=sky=>{const s=sky||'';
 const dot=sc=>sc?`<i class="${sc.s>=75?'g':sc.s>=50?'m':'b'}"></i>`:'';
 const why1=sc=>sc.s<75&&sc.why[0]!=='다니기 좋아요'?' · '+esc(sc.why[0]):'';
 const pill=(name,sc)=>sc?`<span class="sc">${dot(sc)}${name} ${sc.label}${why1(sc)}</span>`:'';
-const wxSummary=w=>`${esc(w.sky)} · ${Math.round(w.tmin)}° / ${Math.round(w.tmax)}° · 강수 ${w.pop}%`;
+const windTxt=v=>v==null?'':v<4?'약함':v<9?'약간 강함':v<14?'강함':'매우 강함';
+const wxSummary=w=>`${esc(w.sky)} · ${Math.round(w.tmin)}° / ${Math.round(w.tmax)}° · 강수 ${w.pop}%${w.wind!=null?` · 바람 ${w.wind}m/s (${windTxt(w.wind)})`:''}`;
+let AIR=null;
+const airOn=(r,d)=>{const R=AIR?.regions?.[r&&r!=='all'?r:'서울'];return R?.[key(d)]};
+const GRADE_CLS={좋음:'g',보통:'m',나쁨:'b',매우나쁨:'b'};
+const uvTxt=v=>v==null?'':v<3?'낮음':v<6?'보통':v<8?'높음':v<11?'매우 높음':'위험';
+function airLine(r,d){const a=airOn(r,d);if(!a)return '';const p=[];if(a.pm10)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm10]||'m'}"></i>미세먼지 ${esc(a.pm10)}</span>`);if(a.pm25)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm25]||'m'}"></i>초미세먼지 ${esc(a.pm25)}</span>`);if(a.uv!=null)p.push(`<span class="sc"><i class="${a.uv<3?'g':a.uv<6?'m':'b'}"></i>자외선 ${a.uv} ${uvTxt(a.uv)}</span>`);return p.length?`<div class="scores">${p.join('')}</div>`:''}
 function wxBlock(r,d,kind,label){
  const w=wxOn(r,d);if(!w)return '';const sc=weatherScore(w,kind);
- return `<h4>${md(d)} 날씨</h4><div class="wxline">${skyIco(w.sky)}<div><b>${label} ${sc.label}</b> · ${esc(sc.why.join(', '))}<br><span style="color:var(--sub);font-size:14px">${wxSummary(w)} (${esc(wxRegion(r).city)} 기준)</span></div></div>`;
+ return `<h4>${md(d)} 날씨</h4><div class="wxline">${skyIco(w.sky)}<div><b>${label} ${sc.label}</b> · ${esc(sc.why.join(', '))}<br><span style="color:var(--sub);font-size:14px">${wxSummary(w)} (${esc(wxRegion(r).city)} 기준)</span>${airLine(r,d)}</div></div>`;
 }
 
 // ── 지도 연결 ──
@@ -292,12 +327,12 @@ function mapLinks(x){
 
 const heart=id=>`<button class="heart" data-heart="${id}" aria-pressed="${S.saved.has(id)}" aria-label="찜하기"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></button>`;
 const dayTxt=m=>m.d.join('·')+'일장';
-const mItem=m=>`<div class="item km"><span class="ico">${esc(m.n[0])}</span><button data-open="${m.id}"><h3>${esc(m.n)}</h3><p>${esc(m.a)} · ${dayTxt(m)}</p><div class="tags">${m.t.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></button>${heart(m.id)}</div>`;
+const mItem=m=>`<div class="item km${m.user?' user':''}"><span class="ico">${esc(m.n[0])}</span><button data-open="${m.id}"><h3>${esc(m.n)}</h3><p>${esc(m.a)} · ${dayTxt(m)}</p><div class="tags">${ub(m)}${m.t.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></button>${heart(m.id)}</div>`;
 const kmTxt=w=>w.km?(w.km>=1?w.km+'km':Math.round(w.km*1000)+'m'):'';
-const wItem=w=>{const sc=w.s==='실내'?null:weatherScore(wxOn(w.r,addD(today,S.day)),'walk');return `<div class="item kw"><span class="ico" style="font-size:${w.km?15:13}px">${w.km?kmTxt(w):esc(w.s)}</span><button data-open="${w.id}"><h3>${esc(w.n)}</h3><p>${esc(w.a)} · ${esc(w.s)}</p><div class="tags">${w.wash?'<span class="tag">세족장</span>':''}<span class="tag${w.gov?' hot':''}">${w.gov?'지자체 공식':'출처 '+esc(w.src[0].t)}</span>${sc?`<span class="sc">${dot(sc)}맨발 ${sc.label}${why1(sc)}</span>`:''}</div></button>${heart(w.id)}</div>`};
+const wItem=w=>{const sc=w.s==='실내'?null:weatherScore(wxOn(w.r,addD(today,S.day)),'walk');return `<div class="item kw${w.user?' user':''}"><span class="ico" style="font-size:${w.km?15:13}px">${w.km?kmTxt(w):esc(w.s)}</span><button data-open="${w.id}"><h3>${esc(w.n)}</h3><p>${esc(w.a)} · ${esc(w.s)}</p><div class="tags">${ub(w)}${w.wash?'<span class="tag">세족장</span>':''}${w.user?'':`<span class="tag${w.gov?' hot':''}">${w.gov?'지자체 공식':'출처 '+esc(w.src[0].t)}</span>`}${sc?`<span class="sc">${dot(sc)}맨발 ${sc.label}${why1(sc)}</span>`:''}</div></button>${heart(w.id)}</div>`};
 const evDate=e=>e.start?parse(e.start):addD(today,e.o);
-const eItem=e=>{const d=evDate(e),multi=e.end&&e.end!==e.start;return `<div class="item ke"><span class="ico" style="display:grid;line-height:1.1"><span style="font-size:13px">${d.getMonth()+1}월</span>${d.getDate()}</span><button data-open="${e.id}"><h3>${esc(e.n)}</h3><p>${multi?`~ ${esc(e.end.slice(5).replace('-','/'))} · `:''}${e.tm?esc(e.tm)+' · ':''}${esc(e.place)}</p><div class="tags">${e.k?`<span class="tag">${esc(e.k)}</span>`:''}${ARCH[e.key]&&pastOf(e)?'<span class="tag hot">작년 기록 있음</span>':''}${e.kid?'<span class="tag">아이와 함께</span>':''}</div></button>${heart(e.id)}</div>`};
-const dayStrip=kind=>{const sd=addD(today,S.day);return `<p class="ym">${sd.getFullYear()}년 ${sd.getMonth()+1}월 ${sd.getDate()}일 ${WD[sd.getDay()]}요일</p><div class="days" role="group" aria-label="날짜 선택">${[...Array(10)].map((_,i)=>{const d=addD(today,i),w=wxOn(S.region,d),sc=weatherScore(w,kind);return `<button data-day="${i}" aria-pressed="${S.day===i}" class="${d.getDay()===0?'sun':''}" aria-label="${md(d)}${sc?' 날씨 '+sc.label:''}">${i===0||d.getDate()===1?`<em>${d.getDate()===1&&d.getMonth()===0?d.getFullYear()+'.':''}${d.getMonth()+1}월</em>`:''}<span>${i===0?'오늘':i===1?'내일':WD[d.getDay()]}</span><b>${d.getDate()}</b>${w?skyIco(w.sky):''}</button>`}).join('')}</div>`};
+const eItem=e=>{const d=evDate(e),multi=e.end&&e.end!==e.start;return `<div class="item ke${e.user?' user':''}"><span class="ico" style="display:grid;line-height:1.1"><span style="font-size:13px">${d.getMonth()+1}월</span>${d.getDate()}</span><button data-open="${e.id}"><h3>${esc(e.n)}</h3><p>${multi?`~ ${esc(e.end.slice(5).replace('-','/'))} · `:''}${e.tm?esc(e.tm)+' · ':''}${esc(e.place)}</p><div class="tags">${ub(e)}${e.k&&!e.user?`<span class="tag">${esc(e.k)}</span>`:''}${ARCH[e.key]&&pastOf(e)?'<span class="tag hot">작년 기록 있음</span>':''}${e.kid?'<span class="tag">아이와 함께</span>':''}</div></button>${heart(e.id)}</div>`};
+const dayStrip=kind=>{const sd=addD(today,S.day);return `<p class="ym">${sd.getFullYear()}년 ${sd.getMonth()+1}월 ${sd.getDate()}일 ${WD[sd.getDay()]}요일</p><div class="days" role="group" aria-label="날짜 선택">${[...Array(10)].map((_,i)=>{const d=addD(today,i),w=wxOn(S.region,d),sc=weatherScore(w,kind);return `<button data-day="${i}" aria-pressed="${S.day===i}" class="${d.getDay()===0?'sun':''}" aria-label="${md(d)}${sc?' 날씨 '+sc.label:''}">${i===0||d.getDate()===1?`<em>${d.getDate()===1&&d.getMonth()===0?d.getFullYear()+'.':''}${d.getMonth()+1}월</em>`:''}<span>${i===0?'오늘':i===1?'내일':WD[d.getDay()]}</span><b>${d.getDate()}</b>${w?skyIco(w.sky)+`<small class="tp">${Math.round(w.tmin)}°/${Math.round(w.tmax)}°</small>`:''}</button>`}).join('')}</div>`};
 const marketsOn=d=>MARKETS.filter(m=>inR(m)&&opens(m,d));
 const walkArt=(w,i)=>{const c={황토:'#c8743f',흙길:'#a87a4f',모래:'#e8cf98',갯벌:'#7d6a58',숲길:'#7a5a3a',실내:'#c8743f'}[w.s]||'#c8743f';const sea=!!w.sea||w.s==='모래';return `<svg viewBox="0 0 280 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sk${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sea?'#9fd3e6':'#cfe6c4'}"/><stop offset="1" stop-color="${sea?'#d9eef4':'#eef5e2'}"/></linearGradient></defs><rect width="280" height="96" fill="url(#sk${i})"/>${sea?'<path d="M0 50q70-10 140 0t140 0v46H0z" fill="#5fb3cf"/>':'<path d="M0 60q40-30 80-10t90-15 110 5v56H0z" fill="#3f7d58"/><path d="M0 70q60-20 120-5t160-8v39H0z" fill="#2f6b4f"/>'}<path d="M110 96q20-30 35-50t25-20q-5 30 5 70z" fill="${c}"/><g fill="#fff8"><ellipse cx="146" cy="78" rx="4" ry="6"/><ellipse cx="156" cy="62" rx="3" ry="5"/><ellipse cx="150" cy="48" rx="2.5" ry="4"/></g></svg>`};
 const pastOf=e=>{const y=+(e.start||key(today)).slice(0,4),a=ARCH[e.key];if(!a)return null;for(let k=y-1;k>=y-3;k--)if(a[k])return {y:k,...a[k]};return null};
@@ -330,7 +365,7 @@ function home(){
  const ev=upcoming().slice(0,3),ws=WALKS.filter(inR);
  const scene=`<svg class="scene" viewBox="0 0 400 150" aria-hidden="true"><path d="M0 150V120q100-14 200-4t200-6v40z" fill="#c9431d"/>
  ${[[20,'#2f6b4f'],[150,'#f2b33d'],[280,'#7b3f8c']].map(([x,b],i)=>`<g transform="translate(${x} ${30+i%2*8})"><rect x="8" y="40" width="4" height="70" fill="#7a3a1f"/><rect x="88" y="40" width="4" height="70" fill="#7a3a1f"/><path d="M0 40L14 6h72l14 34z" fill="#fff"/>${[0,1,2,3].map(j=>`<path d="M${14+j*25} 6h9l-3.5 34h-14z" fill="${b}"/>`).join('')}<path d="M0 40q12.5 10 25 0t25 0 25 0 25 0" fill="${b}"/><rect x="6" y="84" width="88" height="26" rx="3" fill="#8a4a26"/><circle cx="26" cy="80" r="8" fill="${['#f6a14a','#e8503a','#9ccf6a'][i]}"/><circle cx="44" cy="80" r="8" fill="${['#e88a2e','#c93d2b','#7fb653'][i]}"/><circle cx="62" cy="80" r="8" fill="${['#f6a14a','#e8503a','#9ccf6a'][i]}"/><rect x="72" y="72" width="16" height="12" rx="2" fill="#f3e2c3"/></g>`).join('')}</svg>`;
- const wx=w?`<div class="wx">${skyIco(w.sky)}<b>${esc(wxRegion(S.region).city)} ${wxSummary(w)}</b><div class="scores">${pill('나들이',weatherScore(w,'out'))}${pill('맨발걷기',weatherScore(w,'walk'))}${pill('야외 축제',weatherScore(w,'out'))}</div></div>`:'';
+ const wx=w?`<div class="wx">${skyIco(w.sky)}<b>${esc(wxRegion(S.region).city)} ${wxSummary(w)}</b><div class="scores">${pill('나들이',weatherScore(w,'out'))}${pill('맨발걷기',weatherScore(w,'walk'))}${pill('야외 축제',weatherScore(w,'out'))}</div>${airLine(S.region,d)}</div>`:'';
  return `<section class="hero"><h1>${S.day===0?'오늘':md(d)}, 장 서는 곳 ${ms.length}곳</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p>${wx}${scene}</section>
  ${WX?.sample?'<p class="note">날씨는 예시예요. 공공데이터 인증키를 연결하면 기상청 예보로 바뀌어요.</p>':''}
  ${dayStrip('out')}
@@ -351,7 +386,7 @@ function mList(){
 }
 function market(){
  return `<h2>장날 달력</h2><input id="q" type="search" placeholder="시장 이름, 지역, 품목 검색 (예: 정선, 순대)" value="${esc(S.q)}" aria-label="장 검색">${dayStrip('out')}<div id="mlist">${mList()}</div>
- <p class="note">31일에는 대부분 장이 서지 않아요. 명절에는 장날이 바뀔 수 있으니 방문 전 확인하세요.</p>`;
+ ${proposeBtn('market')}<p class="note">31일에는 대부분 장이 서지 않아요. 명절에는 장날이 바뀔 수 있으니 방문 전 확인하세요.</p>`;
 }
 function walk(){
  const F=[['all','전체'],['황토','황토'],['흙길','흙길'],['숲길','숲길'],['모래','모래'],['실내','실내'],['sea','바다·갯벌'],['wash','세족장 있음'],['good','오늘 걷기 좋은 곳']];
@@ -360,7 +395,7 @@ function walk(){
  return `<h2>맨발걷기 길</h2>${dayStrip('walk')}<div class="chips" style="--k:var(--soil)">${F.map(([v,l])=>`<button data-walkf="${v}" aria-pressed="${S.walkF===v}">${l}</button>`).join('')}</div>
  ${S.walkF==='sea'?`<div class="coast" role="group" aria-label="바다 선택">${Object.entries(COAST).map(([k,l])=>`<button data-coast="${k}" aria-pressed="${S.coast===k}">${l.split(' ')[0]}</button>`).join('')}</div>${tidePanel(S.coast,'이달의 물때')}`:''}
  <div class="list">${ws.map(wItem).join('')||'<p class="empty">조건에 맞는 길이 없어요.</p>'}</div>
- <p class="note">지자체 공공데이터와 구청·시청 발표, 지역 언론 기사로 확인한 ${WALKS.length}곳이에요. 갯벌은 밀물이 빠르니 물때를 꼭 확인하세요. 길마다 출처를 달았고, 사진은 출처 원문에서 볼 수 있어요. 기사 시점 이후 바뀌었을 수 있어요.</p>`;
+ ${proposeBtn('walk')}<p class="note">지자체 공공데이터와 구청·시청 발표, 지역 언론 기사로 확인한 ${WALKS.length}곳이에요. 갯벌은 밀물이 빠르니 물때를 꼭 확인하세요. 길마다 출처를 달았고, 사진은 출처 원문에서 볼 수 있어요. 기사 시점 이후 바뀌었을 수 있어요.</p>`;
 }
 function upcoming(){
  const t=key(today);
@@ -373,12 +408,111 @@ function event(){
  const es=upcoming().filter(ok);
  return `<h2>축제·공연</h2><div class="chips" style="--k:var(--plum)">${F.map(([v,l])=>`<button data-evf="${v}" aria-pressed="${S.evF===v}">${l}</button>`).join('')}</div>
  <div class="list">${es.slice(0,80).map(eItem).join('')||'<p class="empty">조건에 맞는 행사가 없어요.</p>'}</div>
- <p class="note">${FEST?`${esc(FEST.source)} · ${esc(FEST.updated)} 기준. 같은 축제의 지난 기록을 해마다 모아 보여 줘요.`:'아직 예시 행사예요. 공공데이터를 연결하면 전국 지자체 축제로 바뀌어요.'}</p>`;
+ ${proposeBtn('festival')}<p class="note">${FEST?`${esc(FEST.source)} · ${esc(FEST.updated)} 기준. 같은 축제의 지난 기록을 해마다 모아 보여 줘요.`:'아직 예시 행사예요. 공공데이터를 연결하면 전국 지자체 축제로 바뀌어요.'}</p>`;
 }
 function saved(){
  const all=[...MARKETS.map(x=>[x,mItem]),...WALKS.map(x=>[x,wItem]),...EVENTS.map(x=>[x,eItem])].filter(([x])=>S.saved.has(x.id));
  return `<h2>찜한 마실</h2><div class="list">${all.map(([x,f])=>f(x)).join('')||'<p class="empty">마음에 드는 장, 길, 축제에 하트를 눌러 두면 여기에 모여요.</p>'}</div>`;
 }
+// ── 후기·제보 ──
+let CFG={},COMM={reviews:[],places:[]};
+const BAD=['시발','씨발','씨빨','시빨','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','븅신','개새','새끼','좆','존나','졸라','지랄','ㅈㄹ','염병','엿먹','꺼져','닥쳐','미친놈','미친년','또라이','찐따','애미','느금','니미','fuck','shit','bitch','asshole'];
+const badWord=t=>{const s=String(t).toLowerCase().replace(/[\s.\-_*~!@#$%^&()0-9]/g,'');return BAD.some(w=>s.includes(w))};
+const cid=(()=>{let c=store.get('cid','');if(!c){c=Math.random().toString(36).slice(2,12);store.set('cid',c)}return c})();
+const regionName=c=>{try{return c?new Intl.DisplayNames(['ko'],{type:'region'}).of(c):''}catch(e){return c||''}};
+let myCountry=null;
+async function country(){if(myCountry!==null)return myCountry;try{const r=await fetch('https://api.country.is/');myCountry=(await r.json()).country||''}catch(e){myCountry=''}return myCountry}
+async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,client:cid})});return r.json()}
+const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
+const who=(name,c,ts)=>`<b>${esc(name)}</b>${c?`<span>${esc(regionName(c))}</span>`:''}<span>${fmtDate(ts)}</span>`;
+const photosHtml=(list,alt)=>list?.length?`<div class="ph">${list.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy"></a>`).join('')}</div>`:'';
+function reviewBlock(x){
+ const list=COMM.reviews.filter(r=>r.target===x.id).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+ const rated=list.filter(r=>r.rating),avg=rated.length?rated.reduce((s,r)=>s+r.rating,0)/rated.length:0;
+ const body=!CFG.reviewApi?'<p class="note" style="margin:0">후기 기능을 준비하고 있어요.</p>':list.map(r=>`<div class="rv"><div class="rvh">${who(r.name,r.country,r.ts)}${r.rating?`<span class="st" aria-label="별점 ${r.rating}점">${stars(r.rating)}</span>`:''}${r.cond?`<span class="tag hot">${esc(r.cond)}</span>`:''}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${photosHtml(r.photos,r.name+'님이 올린 사진')}<button class="rep" data-report="review:${esc(r.id)}">신고</button></div>`).join('')||'<p class="note" style="margin:0">아직 후기가 없어요. 첫 후기를 남겨 주세요.</p>';
+ return `<h4>방문 후기${list.length?` <span class="st">${stars(Math.round(avg))}</span> <small>${rated.length?avg.toFixed(1)+'점 · ':''}${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-write="${x.id}">후기 쓰기 (사진 가능)</button>`:''}`;
+}
+const STATUS_TXT=s=>s==='확인됨'||s==='공공데이터 일치'?'확인됨':'확인 전';
+function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}<button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
+const ub=x=>x.user?`<span class="tag ${STATUS_TXT(x.user.status)==='확인됨'?'ok':'wait'}">주민 제보 · ${STATUS_TXT(x.user.status)}</span>`:'';
+function mergePlaces(){
+ MARKETS=MARKETS.filter(x=>!x.user);WALKS.splice(0,WALKS.length,...WALKS.filter(x=>!x.user));EVENTS=EVENTS.filter(x=>!x.user);
+ for(const p of COMM.places||[]){const d=p.detail||{};
+  if(p.kind==='market')MARKETS.push({id:'mu'+p.id,n:p.n,a:p.a,d:parseDays(d.days)||[],t:[],user:p});
+  else if(p.kind==='walk')WALKS.push({id:'wu'+p.id,n:p.n,a:p.a,km:0,s:d.soil||'흙길',wash:!!d.wash,info:'',src:[{t:'주민 제보',u:''}],user:p});
+  else if(p.kind==='festival'&&d.start)EVENTS.push({id:'fu'+p.id,n:p.n,start:d.start,end:d.end||d.start,place:p.a,a:p.a,desc:'',k:'주민 제보',user:p});
+ }
+ norm(MARKETS);norm(WALKS);norm(EVENTS);
+}
+async function loadComm(){if(!CFG.reviewApi)return;try{const j=await (await fetch(CFG.reviewApi+'?action=list')).json();if(j.ok){COMM=j;mergePlaces();fillSgg();if(!$('#sheet').open&&document.activeElement?.id!=='q')render()}}catch(e){}}
+async function shrink(file){const img=await createImageBitmap(file);const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8)}
+const CONDS=['좋음','촉촉함','질척함','낙엽 많음','얼었음','공사 중'];
+const PARK=['편함','보통','불편'],FOOD=['맛있음','보통','아쉬움'];
+const chipRow=(lab,key,list)=>`<label>${lab}</label><div class="chips" style="--k:var(--plum)">${list.map(c=>`<button type="button" data-pick="${key}:${c}" aria-pressed="false">${c}</button>`).join('')}</div>`;
+function evalBlock(x){
+ if(!CFG.reviewApi)return `<p class="note" style="margin:0">다녀온 분들이 후기에 남긴 만족도·주차·먹거리 평가가 여기 모여요. (후기 기능 준비 중)${x.tel?` 주차는 주최 측(${esc(x.tel)})에 문의하세요.`:''}</p>`;
+ const list=COMM.reviews.filter(r=>r.target===x.id);
+ const rated=list.filter(r=>r.rating),avg=rated.length?(rated.reduce((s,r)=>s+r.rating,0)/rated.length).toFixed(1):'';
+ const tally=k=>{const c={};for(const r of list){const m=String(r.cond||'').match(new RegExp(k+' ([^·\\s]+)'));if(m)c[m[1]]=(c[m[1]]||0)+1}const e=Object.entries(c).sort((a,b)=>b[1]-a[1]);return e.length?`${e[0][0]}<small style="display:block;font-weight:400;font-size:12px;color:var(--sub)">${e.map(([v,n])=>v+' '+n).join(' · ')}</small>`:'-'};
+ if(!rated.length&&!list.some(r=>r.cond))return `<p class="note" style="margin:0">아직 평가가 없어요. 아래 <b>후기 쓰기</b>에서 만족도(별점)·주차·먹거리를 골라 주시면 여기 모여요.${x.tel?` 주차는 주최 측(${esc(x.tel)})에 문의하세요.`:''}</p>`;
+ return `<div class="facts"><div><b>${avg?'★ '+avg:'-'}</b><span>만족도 (${rated.length}명)</span></div><div><b>${tally('주차')}</b><span>주차</span></div><div><b>${tally('먹거리')}</b><span>먹거리</span></div></div>`;
+}
+const formTail=back=>`<label for="f-photo">사진 (최대 3장)</label><input id="f-photo" type="file" accept="image/*" multiple>
+ <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+ <p class="note">욕설·비방·광고는 올라가지 않아요. 신고가 쌓이면 숨겨져요. 글쓴이 나라 이름이 함께 보이며, IP 주소는 저장하지 않아요.</p>
+ <p class="msg" id="f-msg" role="status"></p>
+ <div class="acts"><button type="button" ${back}>취소</button><button class="pri" type="submit" id="f-go">올리기</button></div></form>`;
+function openWrite(id){
+ const x=find(id),walk=id[0]==='w';S.form={id,rating:0,cond:'',pk:'',fd:''};
+ $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div><span class="kind">후기 쓰기</span><h3>${esc(x.n)}</h3>
+ <form id="rf" class="frm" novalidate><label for="f-name">닉네임</label><input id="f-name" maxlength="20" value="${esc(store.get('nick',''))}" autocomplete="nickname">
+ <label>${walk?'별점':'만족도 (별점)'}</label><div class="stars" role="group" aria-label="별점">${[1,2,3,4,5].map(n=>`<button type="button" data-star="${n}" aria-pressed="false" aria-label="${n}점">★</button>`).join('')}</div>
+ ${walk?`<label>오늘 길 상태</label><div class="chips" style="--k:var(--soil)">${CONDS.map(c=>`<button type="button" data-cond="${c}" aria-pressed="false">${c}</button>`).join('')}</div>`:chipRow('주차','pk',PARK)+chipRow('먹거리','fd',FOOD)}
+ <label for="f-text">내용</label><textarea id="f-text" maxlength="800" rows="4" placeholder="${walk?'길 상태, 세족장, 주차, 사람 많은 시간 등':'분위기, 먹거리, 주차, 가격 등'}"></textarea>
+ <fieldset class="pub"><legend>공개 여부</legend><label><input type="radio" name="pub" value="1" checked> 공개 후기</label><label><input type="radio" name="pub" value="0"> 비공개 (관리자에게만)</label></fieldset>
+ ${formTail(`data-open="${id}"`)}`;
+}
+const KIND={market:'장날',walk:'맨발길',festival:'축제'};
+function openPlace(kind){
+ S.form={kind};const f=kind==='market'?`<label for="p-days">장날 (끝자리)</label><input id="p-days" placeholder="예: 2·7" maxlength="10">`
+  :kind==='festival'?`<div class="two"><div><label for="p-start">시작일</label><input id="p-start" type="date"></div><div><label for="p-end">종료일</label><input id="p-end" type="date"></div></div>`
+  :`<label for="p-soil">바닥</label><select id="p-soil">${['황토','흙길','숲길','모래','갯벌','마사토'].map(s=>`<option>${s}</option>`).join('')}</select><label class="ck"><input id="p-wash" type="checkbox"> 세족장이 있어요</label>`;
+ $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div><span class="kind">새 ${KIND[kind]} 제보</span><h3>우리 동네 ${KIND[kind]} 알려 주기</h3>
+ <form id="pf" class="frm" novalidate><label for="p-n">이름</label><input id="p-n" maxlength="60" placeholder="${kind==='market'?'예: OO5일장':kind==='walk'?'예: OO공원 황톳길':'예: OO벚꽃축제'}">
+ <label for="p-a">위치 (주소)</label><input id="p-a" maxlength="100" placeholder="예: 경기 양평군 양평읍 ...">${f}
+ <label for="p-info">설명</label><textarea id="p-info" maxlength="400" rows="3"></textarea>
+ <label for="p-src">출처 링크 (구청 공지, 기사 등 · 선택)</label><input id="p-src" type="url" maxlength="300" placeholder="https://">
+ <label for="f-name">닉네임 (올린 사람으로 표시)</label><input id="f-name" maxlength="20" value="${esc(store.get('nick',''))}">
+ ${formTail('data-closesheet="1"')}
+ <p class="note">공공데이터와 이름이 맞으면 바로 '확인됨'으로, 아니면 '확인 전'으로 다른 색으로 표시돼요.</p>`;
+ if(!$('#sheet').open)$('#sheet').showModal();
+}
+const walk2=f=>f.id[0]==='w'?f.cond:[f.pk&&'주차 '+f.pk,f.fd&&'먹거리 '+f.fd].filter(Boolean).join('·');
+async function submitForm(form){
+ const msg=t=>{$('#f-msg').textContent=t};const name=$('#f-name').value.trim();
+ if(!name)return msg('닉네임을 적어 주세요.');
+ const texts=[name,...[...form.querySelectorAll('input:not([type=file]):not([type=url]),textarea')].map(e=>e.value)].join(' ');
+ if(badWord(texts))return msg('욕설이나 비방 표현은 올릴 수 없어요.');
+ const files=[...$('#f-photo').files].slice(0,3);$('#f-go').disabled=true;msg(files.length?'사진 줄이는 중…':'올리는 중…');
+ try{
+  const photos=[];for(const f of files)photos.push(await shrink(f));msg('올리는 중…');
+  const base={name,country:await country(),photos,website:form.website.value};store.set('nick',name);
+  let r;
+  if(form.id==='rf'){const text=$('#f-text').value.trim();if(/https?:\/\/|www\./i.test(text)){$('#f-go').disabled=false;return msg('후기에는 링크를 넣을 수 없어요.')}
+   if(!text&&!photos.length){$('#f-go').disabled=false;return msg('내용이나 사진을 넣어 주세요.')}
+   const x=find(S.form.id);r=await api({action:'review',...base,target:S.form.id,targetName:x.n,rating:S.form.rating,cond:walk2(S.form),text,public:form.pub.value==='1'})}
+  else{const k=S.form.kind,n=$('#p-n').value.trim(),a=$('#p-a').value.trim();if(!n||!a){$('#f-go').disabled=false;return msg('이름과 위치를 적어 주세요.')}
+   const detail={info:$('#p-info').value.trim()};if(k==='market')detail.days=$('#p-days').value;if(k==='festival'){detail.start=$('#p-start').value;detail.end=$('#p-end').value;if(!detail.start){$('#f-go').disabled=false;return msg('시작일을 골라 주세요.')}}if(k==='walk'){detail.soil=$('#p-soil').value;detail.wash=$('#p-wash').checked}
+   r=await api({action:'place',...base,kind:k,n,a,detail,src:$('#p-src').value.trim()})}
+  if(!r.ok){$('#f-go').disabled=false;return msg(r.msg||'올리지 못했어요.')}
+  toast(r.msg||'올렸어요');await loadComm();
+  if(form.id==='rf')openSheet(S.form.id);else $('#sheet').close();
+ }catch(e){$('#f-go').disabled=false;msg('올리지 못했어요. 잠시 후 다시 해 주세요.')}
+}
+document.addEventListener('submit',e=>{if(e.target.id==='rf'||e.target.id==='pf'){e.preventDefault();submitForm(e.target)}});
+const proposeBtn=kind=>CFG.reviewApi?`<button class="wbtn" data-propose="${kind}">우리 동네 ${KIND[kind]} 제보하기</button>`:'';
+
 const V={home,market,walk,event,saved};
 function render(){
  let v=location.hash.slice(1);if(!V[v])v='home';
@@ -392,23 +526,24 @@ function openSheet(id){
   <div class="facts"><div><b>${opens(x,today)?'오늘':Math.round((nx[0]-today)/864e5)+'일 뒤'}</b><span>다음 장</span></div><div><b>${x.park==null?'-':x.park?'있음':'없음'}</b><span>주차장</span></div><div><b>${x.shops?x.shops+'곳':'-'}</b><span>점포</span></div></div>
   <h4>다가오는 장날</h4><div class="next">${nx.map(v=>`<span>${v.getMonth()+1}/${v.getDate()} ${WD[v.getDay()]}</span>`).join('')}</div>
   <h4>${x.id.startsWith('mx')?'주요 품목':'이 장의 명물'}</h4><div class="tags">${x.t.map(t=>`<span class="tag hot">${esc(t)}</span>`).join('')||'<span class="tag">정보 없음</span>'}${x.wc!=null?`<span class="tag">화장실 ${x.wc?'있음':'없음'}</span>`:''}${x.tel?`<span class="tag">${esc(x.tel)}</span>`:''}</div>
+  <h4>방문 평가</h4>${evalBlock(x)}
   ${od?wxBlock(x.r,od,'out','장 구경'):''}${mapLinks(x)}`}
  else if(id[0]==='w'){h=`<span class="kind" style="color:var(--soil)">맨발길 · ${esc(x.s)}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.a)}</p>
   <div class="facts"><div><b>${kmTxt(x)||'-'}</b><span>길이</span></div><div><b>${x.wash?'있음':'확인 필요'}</b><span>세족장</span></div><div><b>${esc(x.s)}</b><span>바닥</span></div></div>
   <p style="margin:0">${esc(x.info)}</p>
   ${x.s==='실내'?'':wxBlock(x.r,d,'walk','맨발걷기')}
   ${x.sea?tidePanel(x.sea,'물때',x.tide):''}
-  <h4>${x.gov?'출처':'출처 · 사진 보기'}</h4><div class="src">${x.src.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.t)}${x.gov?' 공공데이터':''}</b><span>${x.gov?'공공데이터포털에서 원본 자료를 볼 수 있어요':'원문 기사에서 사진과 자세한 내용을 볼 수 있어요'}</span></a>`).join('')}</div>${x.tel?`<p class="note">문의 ${esc(x.tel)}</p>`:''}
+  ${x.user?'':`<h4>${x.gov?'출처':'출처 · 사진 보기'}</h4>`}<div class="src">${x.src.filter(s=>s.u).map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.t)}${x.gov?' 공공데이터':''}</b><span>${x.gov?'공공데이터포털에서 원본 자료를 볼 수 있어요':'원문 기사에서 사진과 자세한 내용을 볼 수 있어요'}</span></a>`).join('')}</div>${x.tel?`<p class="note">문의 ${esc(x.tel)}</p>`:''}
   ${mapLinks(x)}`}
  else{const ed=evDate(x),p=pastOf(x);h=`<span class="kind" style="color:var(--plum)">${x.k?esc(x.k):'축제'}${x.org?' · '+esc(x.org):''}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.place)}</p>
   <div class="facts"><div><b>${ed.getMonth()+1}/${ed.getDate()}</b><span>${x.end&&x.end!==x.start?'~ '+esc(x.end.slice(5).replace('-','/')):WD[ed.getDay()]+'요일'}</span></div><div><b>${x.tm?esc(x.tm):'-'}</b><span>시간</span></div><div><b>${esc(x.r)}</b><span>지역</span></div></div>
   ${x.desc?`<h4>어떤 축제인가요</h4><p style="margin:0">${esc(x.desc)}</p>`:''}
   ${p?`<h4>작년엔 이랬어요</h4><div class="past"><b>${p.y}년 · ${esc(p.n)}</b><br>${esc(p.start)} ~ ${esc(p.end)} · ${esc(p.place)}${p.desc?`<br>${esc(p.desc)}`:''}</div>`:''}
-  <h4>방문 평가</h4><p class="note" style="margin:0">주차, 먹거리, 만족도 평가는 후기 기능을 열면 다녀온 분들의 평가로 채워져요.${x.tel?` 주차는 주최 측(${esc(x.tel)})에 문의하세요.`:''}</p>
+  <h4>방문 평가</h4>${evalBlock(x)}
   ${x.indoor?'':wxBlock(x.r,ed>=today?ed:today,'out','야외 축제')}
   ${x.url?`<p style="margin:12px 0 0"><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--plum);font-weight:700">공식 홈페이지</a></p>`:''}
   ${x.place?mapLinks({n:x.place,a:x.a,lat:x.lat,lng:x.lng}):''}`}
- $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div>${h}<div class="acts"><button data-heart="${id}" class="${S.saved.has(id)?'':'pri'}">${S.saved.has(id)?'찜 해제':'찜하기'}</button><button data-copy="${id}">정보 복사</button></div>`;
+ $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div>${h}${x.user?userBlock(x):''}${reviewBlock(x)}<div class="acts"><button data-heart="${id}" class="${S.saved.has(id)?'':'pri'}">${S.saved.has(id)?'찜 해제':'찜하기'}</button><button data-copy="${id}">정보 복사</button></div>`;
  $('#sheetBody').dataset.id=id;
  if(!$('#sheet').open)$('#sheet').showModal();
 }
@@ -421,6 +556,13 @@ document.addEventListener('click',ev=>{
  else if(ds.walkf){S.walkF=ds.walkf;render()}
  else if(ds.evf){S.evF=ds.evf;render()}
  else if(ds.coast){S.coast=ds.coast;render()}
+ else if(ds.write){openWrite(ds.write)}
+ else if(ds.propose){openPlace(ds.propose)}
+ else if(ds.closesheet){$('#sheet').close()}
+ else if(ds.star){S.form.rating=+ds.star;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.star<=S.form.rating))}
+ else if(ds.cond){S.form.cond=S.form.cond===ds.cond?'':ds.cond;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cond===S.form.cond))}
+ else if(ds.pick){const [k,v]=ds.pick.split(':');S.form[k]=S.form[k]===v?'':v;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pick===k+':'+S.form[k]))}
+ else if(ds.report){const [kind,id]=ds.report.split(':');t.disabled=true;api({action:'report',kind,id}).then(r=>toast(r.msg||'신고했어요'),()=>toast('신고하지 못했어요'))}
  else if(ds.tday){S.tday=ds.tday;const op=$('#sheet').open&&$('#sheetBody').dataset.id;render();if(op)openSheet(op)}
  else if(ds.day!==undefined){}
  else if(ds.go){location.hash=ds.go}
@@ -441,7 +583,9 @@ render();
 
 // ── 데이터 불러오기 ──
 const get=p=>fetch(p).then(r=>r.ok?r.json():null).catch(()=>null);
-const [mk,wx,fe,ar,td,wp]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json'].map(get));
+const [mk,wx,fe,ar,td,wp,cf,aq]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json'].map(get));
+if(cf)CFG=cf;
+if(aq?.regions)AIR=aq;
 if(td?.stations)TIDES=td;
 if(wp?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));for(const w of wp.walks)if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w);norm(WALKS)}
 if(mk?.markets?.length){
@@ -454,6 +598,7 @@ if(ar)ARCH=ar;
 if(fe?.items?.length){FEST=fe;EVENTS=fe.items.map(f=>({...f,id:'f'+hash(f.n+f.start)}))}
 norm(MARKETS);norm(EVENTS);fillSgg();
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
+loadComm();
 }
 </script>
 </body>

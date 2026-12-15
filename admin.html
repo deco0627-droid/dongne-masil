@@ -32,6 +32,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
 .msg{margin-top:10px;font-weight:700}.ok{color:var(--ok)}.bad{color:var(--bad)}
 .note{font-size:14px;color:var(--sub)}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--bg)}
+.card h3{margin:0 0 4px;font-size:16px}.card p{margin:4px 0}
+.card .meta{font-size:13px;color:var(--sub)}
+.card img{width:84px;height:84px;object-fit:cover;border-radius:10px;margin:4px 4px 0 0}
+.card .row button{min-height:40px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fde7dc;color:#b8441f;margin-left:6px}
+h3.sub{font:18px/1.2 Jua,sans-serif;margin:18px 0 0}
 ol{padding-left:20px;margin:6px 0}
 </style>
 </head>
@@ -42,6 +49,15 @@ ol{padding-left:20px;margin:6px 0}
   <h2>자동 업데이트 상태</h2>
   <div class="stat" id="status"><div><b>…</b><span>불러오는 중</span></div></div>
   <p class="note">날씨는 3시간마다, 축제는 매일 아침 GitHub Actions가 받아 옵니다. 저장소 Settings → Secrets → Actions 에 <b>DATA_GO_KR_KEY</b>(공공데이터포털 인증키)를 넣으면 시작됩니다.</p>
+</section>
+
+<section>
+  <h2>신고함 · 비공개 후기 · 확인 대기 제보</h2>
+  <p class="note">신고가 2건 쌓인 글은 자동으로 숨겨져 여기에 모입니다. <b>괜찮음</b>을 누르면 다시 보이고, 그 뒤 신고가 10건 넘으면 다시 숨겨져 한 번 더 확인합니다. 두 번째 확인에서 괜찮음을 누르면 계속 공개됩니다.</p>
+  <label for="akey">관리자 키 (Apps Script setup 실행 기록에 나온 값)</label><input id="akey" type="password" autocomplete="off">
+  <div class="row"><button class="pri" id="aload">불러오기</button></div>
+  <p class="msg" id="amsg" role="status"></p>
+  <div id="mod"></div>
 </section>
 
 <section>
@@ -74,6 +90,7 @@ import { decode, toRecords, buildMarkets, buildFestivals } from './lib/core.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get: k => { try { return localStorage.getItem('masil.admin.' + k) || '' } catch { return '' } }, set: (k, v) => { try { localStorage.setItem('masil.admin.' + k, v) } catch {} } };
+async function getJSON(path) { try { const r = await fetch(path + '?t=' + Date.now()); return r.ok ? r.json() : null } catch { return null } }
 for (const k of ['owner', 'repo', 'branch', 'token']) { const el = $('#' + k); el.value = store.get(k) || el.value; el.addEventListener('change', () => store.set(k, el.value.trim())); }
 
 const NOTES = {
@@ -86,8 +103,6 @@ showNote();
 
 let out = null; // { files: {path: object}, summary }
 const btns = () => { $('#push').disabled = !out; $('#copy').disabled = !out; };
-
-async function getJSON(path) { try { const r = await fetch(path + '?t=' + Date.now()); return r.ok ? r.json() : null } catch { return null } }
 
 async function handle(file) {
   const kind = $('#kind').value;
@@ -141,6 +156,35 @@ $('#push').addEventListener('click', async () => {
 $('#copy').addEventListener('click', async () => {
   const [p, o] = Object.entries(out.files)[0];
   try { await navigator.clipboard.writeText(JSON.stringify(o)); msg(`${p} 내용을 복사했어요.`, 'ok'); } catch { msg('복사할 수 없어요.', 'bad'); }
+});
+
+// 신고함
+const cfg = (await getJSON('data/config.json')) || {};
+$('#akey').value = store.get('akey');
+const STATE = { reported: '신고 2건 이상 · 숨김', recheck: '신고 10건 이상 · 재확인' };
+const modCard = (x, btns) => `<div class="card"><h3>${esc(x.title || '')}${STATE[x.state] ? `<span class="badge">${STATE[x.state]}</span>` : ''}</h3>
+  <p class="meta">${esc(x.name)} · ${esc(x.country || '')} · ${esc(String(x.ts).slice(0, 10))} · 신고 ${x.reports}건${x.status ? ' · ' + esc(x.status) : ''}</p>
+  <p>${esc(x.text || '')}</p>${(x.photos || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt=""></a>`).join('')}
+  <div class="row">${btns.map(([d, l, pri]) => `<button class="${pri ? 'pri' : ''}" data-mod="${d}" data-kind="${x.kind}" data-id="${esc(x.id)}">${l}</button>`).join('')}</div></div>`;
+async function loadMod() {
+  if (!cfg.reviewApi) return $('#amsg').textContent = '아직 후기 서버(Apps Script) 주소가 config.json 에 없어요.';
+  const key = $('#akey').value.trim(); store.set('akey', key); $('#amsg').textContent = '불러오는 중…';
+  try {
+    const j = await (await fetch(cfg.reviewApi + '?action=admin&key=' + encodeURIComponent(key))).json();
+    if (!j.ok) return $('#amsg').textContent = j.msg || '불러오지 못했어요.';
+    $('#amsg').textContent = '';
+    $('#mod').innerHTML = `<h3 class="sub">신고함 ${j.reported.length}건</h3>${j.reported.map(x => modCard(x, [['ok', x.state === 'recheck' ? '계속 공개' : '괜찮음', 1], ['delete', '삭제']])).join('') || '<p class="note">신고된 글이 없어요.</p>'}
+      <h3 class="sub">확인 대기 제보 ${j.pending.length}건</h3>${j.pending.map(x => modCard(x, [['verify', '확인됨', 1], ['reject', '반려'], ['delete', '삭제']])).join('') || '<p class="note">확인할 제보가 없어요.</p>'}
+      <h3 class="sub">비공개 후기 ${j.privateReviews.length}건</h3>${j.privateReviews.map(x => modCard(x, [['delete', '삭제']])).join('') || '<p class="note">비공개 후기가 없어요.</p>'}`;
+  } catch (e) { $('#amsg').textContent = '불러오지 못했어요.'; }
+}
+$('#aload').addEventListener('click', loadMod);
+$('#mod').addEventListener('click', async e => {
+  const b = e.target.closest('[data-mod]'); if (!b) return; b.disabled = true;
+  const r = await (await fetch(cfg.reviewApi, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'moderate', key: $('#akey').value.trim(), kind: b.dataset.kind, id: b.dataset.id, decision: b.dataset.mod }) })).json().catch(() => ({}));
+  if (!r.ok) { b.disabled = false; return $('#amsg').textContent = r.msg || '처리하지 못했어요.'; }
+  loadMod();
 });
 
 // 상태
