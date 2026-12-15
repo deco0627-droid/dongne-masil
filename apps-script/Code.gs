@@ -16,6 +16,7 @@
  *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 확인됨 / 반려 (반려는 앱에서 숨김)
  *  - 정보 수정 제보(사진으로 운영시간 등 알려 주기): '정보수정' 탭. 관리자 페이지에서 고친 내용을 적고 '반영'하면 앱에 바로 보입니다.
  *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
+ *  - 금칙어: 기본 목록 + 관리자 페이지 '금칙어'에서 추가한 단어(스크립트 속성 BAD_EXTRA)
  *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
  */
 
@@ -89,17 +90,26 @@ function adminList(key) {
   const pick = (r, kind) => ({ kind, id: r.id, ts: r.ts, name: r.name, country: r.country, reports: +r.reports || 0, review: r.review || '', state: state(r),
     title: kind === 'review' ? (r.targetName || r.target) : r.n, text: kind === 'review' ? r.text : (r.a + ' · ' + (safeJson(r.detail).info || '')),
     photos: String(r.photos || '').split(' ').filter(Boolean), status: r.status || '' });
-  const rv = rows('후기'), pl = rows('제보');
+  const rv = rows('후기'), pl = rows('제보'), fx = rows('정보수정');
+  const today = new Date().toISOString().slice(0, 10), isToday = r => String(r.ts instanceof Date ? r.ts.toISOString() : r.ts).slice(0, 10) === today;
   return json({ ok: true,
+    stats: { reviews: rv.filter(r => state(r) !== 'removed').length, places: pl.filter(r => state(r) !== 'removed').length, fixes: fx.filter(r => r.status === '반영').length,
+      today: [...rv, ...pl, ...fx].filter(isToday).length, removed: rv.filter(r => state(r) === 'removed').length },
+    badBuiltIn: BAD.length, badExtra: extraWords(),
     reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
     recent: rv.filter(r => isTrue(r.public) && state(r) === 'shown').slice(-50).reverse().map(r => pick(r, 'review')),
     privateReviews: rv.filter(r => !isTrue(r.public) && state(r) !== 'removed').map(r => pick(r, 'review')),
     pending: pl.filter(r => r.status === '확인 대기' && state(r) !== 'removed').map(r => pick(r, 'place')),
-    fixes: rows('정보수정').filter(r => r.status === '확인 대기').map(r => ({ kind: 'fix', id: r.id, ts: r.ts, name: r.name, country: r.country, reports: 0, title: (r.targetName || r.target) + ' · ' + r.field, field: r.field, text: r.text,
+    fixes: fx.filter(r => r.status === '확인 대기').map(r => ({ kind: 'fix', id: r.id, ts: r.ts, name: r.name, country: r.country, reports: 0, title: (r.targetName || r.target) + ' · ' + r.field, field: r.field, text: r.text,
       photos: String(r.photos || '').split(' ').filter(Boolean) })) });
 }
 function moderate(b) {
   if (!isAdmin(b.key)) return json({ ok: false, msg: '관리자 키가 맞지 않아요.' });
+  if (b.decision === 'words') {
+    const list = [...new Set(String(b.words || '').split(',').map(w => clip(w, 20)).filter(Boolean))].slice(0, 300);
+    PropertiesService.getScriptProperties().setProperty('BAD_EXTRA', list.join(','));
+    return json({ ok: true, words: list });
+  }
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET[b.kind] || '후기');
   const data = sh.getDataRange().getValues(), head = data[0];
   for (let i = 1; i < data.length; i++) if (String(data[i][0]) === String(b.id)) {
@@ -203,9 +213,10 @@ function cleanDetail(d) {
   if (d.wash != null) o.wash = !!d.wash;
   return o;
 }
+function extraWords() { return String(PropertiesService.getScriptProperties().getProperty('BAD_EXTRA') || '').split(',').map(w => w.trim()).filter(Boolean); }
 function check(t) {
   const s = String(t).toLowerCase().replace(/[\s.\-_*~!@#$%^&()0-9]/g, '');
-  return BAD.some(w => s.includes(w)) ? '욕설이나 비방 표현은 올릴 수 없어요.' : '';
+  return [...BAD, ...extraWords().map(w => w.toLowerCase().replace(/\s/g, ''))].some(w => w && s.includes(w)) ? '욕설이나 비방 표현은 올릴 수 없어요.' : '';
 }
 function rows(name) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); if (!sh) return [];
