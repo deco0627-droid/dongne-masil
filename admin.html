@@ -195,7 +195,7 @@ function renderOps() {
   const j = MOD; if (!j) return;
   const n = k => k === 'words' ? (j.badExtra || []).length : (j[k] || []).length;
   $('#astat').innerHTML = [['신고·숨김', n('reported'), n('reported') > 0], ['확인 대기 제보', n('pending'), n('pending') > 0], ['정보 수정 대기', n('fixes'), n('fixes') > 0],
-    ['오늘 올라온 글', j.stats?.today ?? '-'], ['공개 중 후기', j.stats?.reviews ?? '-'], ['삭제한 후기', j.stats?.removed ?? '-']]
+    ['오늘 올라온 글', j.stats?.today ?? '-'], ['공개 중 후기', j.stats?.reviews ?? '-'], ['삭제한 후기', j.stats?.removed ?? '-'], ['로그인 회원', j.stats?.members ?? '-']]
     .map(([l, v, hot]) => `<div class="${hot ? 'hot' : ''}"><b>${v}</b><span>${l}</span></div>`).join('');
   $('#otabs').innerHTML = OT.map(([k, l]) => `<button role="tab" data-otab="${k}" aria-selected="${k === OTAB}">${l}<b>${n(k)}</b></button>`).join('');
   $('#ohelp').textContent = OT.find(t => t[0] === OTAB)[2];

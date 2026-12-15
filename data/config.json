@@ -1,3 +1,6 @@
 {
- "reviewApi": "https://script.google.com/macros/s/AKfycbzK7785OXSIK4XENPs_BgkIVQpOTa5wH0kCBoAv-xWUILKDeqLOdYPRhuO0EZde4o2n/exec"
+ "reviewApi": "https://script.google.com/macros/s/AKfycbzK7785OXSIK4XENPs_BgkIVQpOTa5wH0kCBoAv-xWUILKDeqLOdYPRhuO0EZde4o2n/exec",
+ "googleClientId": "",
+ "privacyName": "",
+ "privacyEmail": ""
 }

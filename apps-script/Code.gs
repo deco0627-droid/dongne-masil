@@ -10,7 +10,7 @@
  * 관리
  *  - 신고 2건 → 자동 숨김, 관리자 페이지 '신고함'에 올라감
  *  - 관리자가 '괜찮음' → 다시 공개. 이후 신고가 10건 이상이면 다시 숨기고 신고함으로
- *  - 두 번째 확인에서 '계속 공개' → 더는 자동으로 숨기지 않음 / '삭제' → 내림
+ *  - 두 번째 확인에서 '계속 공개' → 더는 자동으로 숨기지 않음 / '삭제' → 시트 행과 사진을 바로 지움
  *  - setup 실행 기록(로그)에 나오는 관리자 키를 관리자 페이지에 넣으면 신고함·비공개 후기를 볼 수 있습니다.
  *  - 시트에서 직접 hidden 칸을 TRUE 로 바꿔도 숨겨집니다.
  *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 확인됨 / 반려 (반려는 앱에서 숨김)
@@ -18,6 +18,8 @@
  *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
  *  - 금칙어: 기본 목록 + 관리자 페이지 '금칙어'에서 추가한 단어(스크립트 속성 BAD_EXTRA)
  *  - VPN 의심: 접속 나라(KR 등)와 기기 시간대·언어가 어긋나면 vpn=TRUE. 시간대(tz)만 저장.
+ *  - 구글 로그인: 구글 계정 고유번호(sub)를 SALT 와 섞어 SHA-256 으로 바꾼 값(uid)만 '회원' 탭에 저장. 이메일·이름·사진은 저장하지 않음.
+ *    구글 OAuth 클라이언트 ID 는 사이트 data/config.json 의 googleClientId 에서 읽음.
  *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
  */
 
@@ -25,18 +27,20 @@ const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
 const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client', 'tz', 'vpn'];
+const MEMBER_COLS = ['uid', 'ts', 'saved', 'sessions', 'last'];
 const SHEET = { review: '후기', place: '제보', fix: '정보수정' };
 const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
 
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS]].forEach(([name, cols]) => {
+  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['회원', MEMBER_COLS]].forEach(([name, cols]) => {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }
     else { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; cols.forEach(c => { if (!head.includes(c)) sh.getRange(1, sh.getLastColumn() + 1).setValue(c); }); }
   });
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('FOLDER')) props.setProperty('FOLDER', DriveApp.createFolder('동네마실 사진').getId());
+  if (!props.getProperty('SALT')) props.setProperty('SALT', Utilities.getUuid() + Utilities.getUuid());
   if (!props.getProperty('ADMIN_KEY')) props.setProperty('ADMIN_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 16));
   Logger.log('관리자 키: ' + props.getProperty('ADMIN_KEY'));
   return '준비 완료';
@@ -77,6 +81,7 @@ function doPost(e) {
   try {
     if (b.action === 'report') return report(b);
     if (b.action === 'moderate') return moderate(b);
+    if (['login', 'me', 'saveFav', 'logout', 'leave'].includes(b.action)) return json(member(b));
     const client = clip(b.client, 40);
     const cache = CacheService.getScriptCache();
     if (client && cache.get('rate:' + client)) return json({ ok: false, msg: '잠시 후에 다시 올려 주세요.' });
@@ -95,7 +100,7 @@ function adminList(key) {
   const today = new Date().toISOString().slice(0, 10), isToday = r => String(r.ts instanceof Date ? r.ts.toISOString() : r.ts).slice(0, 10) === today;
   return json({ ok: true,
     stats: { reviews: rv.filter(r => state(r) !== 'removed').length, places: pl.filter(r => state(r) !== 'removed').length, fixes: fx.filter(r => r.status === '반영').length,
-      today: [...rv, ...pl, ...fx].filter(isToday).length, removed: rv.filter(r => state(r) === 'removed').length },
+      today: [...rv, ...pl, ...fx].filter(isToday).length, members: Math.max(0, rows('회원').length), removed: rv.filter(r => state(r) === 'removed').length },
     badBuiltIn: BAD.length, badExtra: extraWords(),
     reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
     recent: rv.filter(r => isTrue(r.public) && state(r) === 'shown').slice(-50).reverse().map(r => pick(r, 'review')),
@@ -116,7 +121,11 @@ function moderate(b) {
   for (let i = 1; i < data.length; i++) if (String(data[i][0]) === String(b.id)) {
     const set = (c, v) => sh.getRange(i + 1, head.indexOf(c) + 1).setValue(v);
     if (b.decision === 'ok') set('review', data[i][head.indexOf('review')] === '괜찮음' ? '계속 공개' : '괜찮음');
-    else if (b.decision === 'delete') set('review', '삭제');
+    else if (b.decision === 'delete') { // 처리방침: 삭제하면 바로 지운다 (행 + 사진)
+      const pc = head.indexOf('photos');
+      if (pc >= 0) String(data[i][pc] || '').split(' ').forEach(u => { const m = u.match(/id=([\w-]+)/); if (m) try { DriveApp.getFileById(m[1]).setTrashed(true); } catch (e) {} });
+      sh.deleteRow(i + 1);
+    }
     else if (b.decision === 'verify') set('status', '확인됨');
     else if (b.decision === 'reject') set('status', '반려');
     else if (b.decision === 'apply') { set('answer', clip(b.answer, 300)); set('status', '반영'); }
@@ -214,6 +223,47 @@ function cleanDetail(d) {
   if (d.wash != null) o.wash = !!d.wash;
   return o;
 }
+// ── 구글 로그인 (고유번호를 바꾼 값만 저장) ──
+function sha(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
+function googleClientId() {
+  const c = CacheService.getScriptCache(), hit = c.get('gcid'); if (hit) return hit;
+  try { const id = JSON.parse(UrlFetchApp.fetch(SITE + 'data/config.json', { muteHttpExceptions: true }).getContentText()).googleClientId || ''; if (id) c.put('gcid', id, 21600); return id; } catch (e) { return ''; }
+}
+function verifyGoogle(idToken) {
+  const cid = googleClientId(); if (!cid || !idToken) return null;
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  const t = JSON.parse(r.getContentText());
+  if (t.aud !== cid || !/^(https:\/\/)?accounts\.google\.com$/.test(t.iss) || +t.exp * 1000 < Date.now() || !t.sub) return null;
+  return t.sub; // 이메일·이름·사진은 여기서 버린다
+}
+function member(b) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('회원'); if (!sh) return { ok: false, msg: '서버 준비가 필요해요 (setup 실행).' };
+  const data = sh.getDataRange().getValues(), head = data[0], col = c => head.indexOf(c);
+  const salt = PropertiesService.getScriptProperties().getProperty('SALT') || '';
+  const findBy = (c, test) => { for (let i = 1; i < data.length; i++) if (test(String(data[i][col(c)]))) return i; return -1; };
+  const cleanSaved = list => [...new Set((Array.isArray(list) ? list : []).map(x => clip(x, 40)).filter(Boolean))].slice(0, 500);
+  const now = new Date().toISOString();
+  if (b.action === 'login') {
+    const sub = verifyGoogle(b.idToken); if (!sub) return { ok: false, msg: '구글 로그인을 확인하지 못했어요.' };
+    const uid = sha(salt + ':' + sub), token = Utilities.getUuid() + Utilities.getUuid(), th = sha(token);
+    let i = findBy('uid', v => v === uid);
+    if (i < 0) { sh.appendRow(MEMBER_COLS.map(c => ({ uid, ts: now, saved: '[]', sessions: th, last: now })[c])); return { ok: true, session: token, saved: [], isNew: true }; }
+    const sess = [th, ...String(data[i][col('sessions')] || '').split(',').filter(Boolean)].slice(0, 5);
+    sh.getRange(i + 1, col('sessions') + 1).setValue(sess.join(','));
+    sh.getRange(i + 1, col('last') + 1).setValue(now);
+    return { ok: true, session: token, saved: cleanSaved(safeJson(data[i][col('saved')])) };
+  }
+  const th = b.session ? sha(String(b.session)) : '';
+  const i = th ? findBy('sessions', v => v.split(',').includes(th)) : -1;
+  if (i < 0) return { ok: false, msg: '다시 로그인해 주세요.', relogin: true };
+  if (b.action === 'me') return { ok: true, saved: cleanSaved(safeJson(data[i][col('saved')])) };
+  if (b.action === 'saveFav') { const s = cleanSaved(b.saved); sh.getRange(i + 1, col('saved') + 1).setValue(JSON.stringify(s)); sh.getRange(i + 1, col('last') + 1).setValue(now); return { ok: true, saved: s }; }
+  if (b.action === 'logout') { sh.getRange(i + 1, col('sessions') + 1).setValue(String(data[i][col('sessions')]).split(',').filter(v => v && v !== th).join(',')); return { ok: true }; }
+  if (b.action === 'leave') { sh.deleteRow(i + 1); return { ok: true, msg: '탈퇴했어요. 저장된 정보를 모두 지웠어요.' }; }
+  return { ok: false, msg: '알 수 없는 요청' };
+}
+
 // VPN·우회 접속 의심: 접속 나라와 기기 설정(시간대·언어)이 어긋나면 표시. IP 는 받지 않는다.
 function net(b) {
   const c = clip(b.country, 2).toUpperCase(), tz = clip(b.tz, 40);

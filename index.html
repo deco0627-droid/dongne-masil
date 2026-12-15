@@ -193,6 +193,8 @@ h4 small{font-weight:400;color:var(--sub)}
 .ctry{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px}.ctry.abroad{background:light-dark(#e3eefc,#1e3350);color:light-dark(#1d5fa8,#9cc7ff);padding:1px 8px;border-radius:999px}
 .flag{width:20px;height:15px;border-radius:2px;object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .tag.vpn{background:light-dark(#fdecc8,#4a3712);color:light-dark(#8a5a00,#ffd27a)}
+.acct{display:grid;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px}.acct span{color:var(--sub);font-size:14px}.acct a{font-size:13px;color:var(--sub)}.what{font-size:14px;color:var(--sub)}.what summary{cursor:pointer;font-weight:700;color:var(--ink)}.what ul{margin:6px 0;padding-left:18px}
+.acts2{display:flex;gap:8px}.acts2 button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--app);color:var(--ink);font-weight:700}.acts2 .danger{color:var(--bad,#c0392b)}
 .fixes{display:grid;gap:8px}.fixes div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gam);border-radius:12px;padding:10px 12px;display:grid;gap:2px}.fixes small{color:var(--sub);font-size:12px}
 .fixbtn{color:var(--ink,inherit)!important;font-weight:600!important}
 .wbtn{width:100%;min-height:48px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;color:var(--gam)}
@@ -506,9 +508,28 @@ function event(){
  ${proposeBtn('festival')}<p class="note">${FEST?`${esc(FEST.source)} · ${esc(FEST.updated)} 기준. 같은 축제의 지난 기록을 해마다 모아 보여 줘요.`:'아직 예시 행사예요. 공공데이터를 연결하면 전국 지자체 축제로 바뀌어요.'}</p>`;
 }
 function saved(){
+ const box=accountBox();
  const all=[...MARKETS.map(x=>[x,mItem]),...WALKS.map(x=>[x,wItem]),...EVENTS.map(x=>[x,eItem])].filter(([x])=>S.saved.has(x.id));
- return `<h2>찜한 마실</h2><div class="list">${all.map(([x,f])=>f(x)).join('')||'<p class="empty">마음에 드는 장, 길, 축제에 하트를 눌러 두면 여기에 모여요.</p>'}</div>`;
+ return `<h2>찜한 마실</h2>${box}<div class="list">${all.map(([x,f])=>f(x)).join('')||'<p class="empty">마음에 드는 장, 길, 축제에 하트를 눌러 두면 여기에 모여요.</p>'}</div>`;
 }
+// ── 구글 로그인: 찜을 기기끼리 맞추기 (서버엔 구글 고유번호를 바꾼 값만) ──
+let SESSION=store.get('session','');
+const gReady=()=>!!(CFG.googleClientId&&CFG.reviewApi);
+let gisP=null;
+function loadGIS(){if(!gReady())return Promise.reject();if(gisP)return gisP;gisP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onerror=no;sc.onload=()=>{google.accounts.id.initialize({client_id:CFG.googleClientId,callback:onGoogle,ux_mode:'popup',auto_select:false});ok()};document.head.appendChild(sc)});return gisP}
+async function onGoogle(resp){toast('로그인하는 중…');const r=await api({action:'login',idToken:resp.credential}).catch(()=>({}));if(!r.ok)return toast(r.msg||'로그인하지 못했어요');
+ SESSION=r.session;store.set('session',SESSION);const u=new Set([...S.saved,...(r.saved||[])]);S.saved=u;store.set('saved',[...u]);if(u.size!==(r.saved||[]).length)await syncFav();
+ toast(r.isNew?'가입했어요. 이제 어느 기기에서든 내 찜이 보여요':'로그인했어요');render()}
+let favT;const queueFav=()=>{if(!SESSION)return;clearTimeout(favT);favT=setTimeout(syncFav,700)};
+async function syncFav(){if(!SESSION)return;const r=await api({action:'saveFav',session:SESSION,saved:[...S.saved]}).catch(()=>({}));if(r.relogin)logoutLocal()}
+function logoutLocal(){SESSION='';store.set('session','')}
+async function startMember(){if(!SESSION||!CFG.reviewApi)return;const r=await api({action:'me',session:SESSION}).catch(()=>({}));if(r.relogin){logoutLocal();if(location.hash==='#saved')render();return}
+ if(r.ok){S.saved=new Set(r.saved||[]);store.set('saved',[...S.saved]);if(location.hash==='#saved')render()}}
+function accountBox(){
+ const keep=`<details class="what"><summary>로그인하면 무엇이 저장되나요?</summary><ul><li>구글 계정 고유번호를 <b>알아볼 수 없게 바꾼 값</b>과 찜 목록만 저장해요.</li><li>이메일·이름·사진·IP 주소는 <b>저장하지 않아요.</b></li><li>회원 탈퇴를 누르면 서버에 있는 정보가 <b>바로 지워져요.</b></li></ul><a href="privacy.html">개인정보 처리방침 전체 보기</a></details>`;
+ if(!gReady())return `<div class="acct"><b>찜은 이 기기에 저장돼요</b><span>브라우저 기록(사이트 데이터)을 지우거나 기기를 바꾸면 찜이 사라질 수 있어요.</span></div>`;
+ if(SESSION)return `<div class="acct"><b>구글 계정으로 로그인했어요</b><span>찜 ${S.saved.size}개가 서버에 보관돼요. 기록을 지우거나 휴대폰을 바꿔도 다시 로그인하면 그대로 보여요.</span><div class="acts2"><button data-logout="1">로그아웃</button><button data-leave="1" class="danger">회원 탈퇴</button></div>${keep}</div>`;
+ return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 <b>이 기기 브라우저에만</b> 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span><div id="gbtn"></div>${keep}</div>`}
 // ── 후기·제보 ──
 let CFG={},COMM={reviews:[],places:[],fixes:[]};
 const BAD=['시발','씨발','씨빨','시빨','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','븅신','개새','새끼','좆','존나','졸라','지랄','ㅈㄹ','염병','엿먹','꺼져','닥쳐','미친놈','미친년','또라이','찐따','애미','느금','니미','fuck','shit','bitch','asshole'];
@@ -576,7 +597,7 @@ function evalBlock(x){
 }
 const formTail=back=>`<label for="f-photo">사진 (최대 3장)</label><input id="f-photo" type="file" accept="image/*" multiple>
  <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
- <p class="note">욕설·비방·광고는 올라가지 않아요. 신고가 쌓이면 숨겨져요. 글쓴이가 접속한 나라(국기)가 함께 보여요. VPN 등 우회 접속이 의심되면 표시돼요. IP 주소는 저장하지 않아요.</p>
+ <p class="note">욕설·비방·광고는 올라가지 않아요. 신고가 쌓이면 숨겨져요. 글쓴이가 접속한 나라(국기)가 함께 보여요. VPN 등 우회 접속이 의심되면 표시돼요. IP 주소는 저장하지 않아요. <a href="privacy.html">개인정보 처리방침</a></p>
  <p class="msg" id="f-msg" role="status"></p>
  <div class="acts"><button type="button" ${back}>취소</button><button class="pri" type="submit" id="f-go">올리기</button></div></form>`;
 function openWrite(id){
@@ -653,6 +674,7 @@ const V={home,market,walk,event,saved};
 function render(){
  let v=location.hash.slice(1);if(!V[v])v='home';
  $('#view').innerHTML=V[v]();
+ const gb=$('#gbtn');if(gb)loadGIS().then(()=>google.accounts.id.renderButton(gb,{theme:'outline',size:'large',shape:'pill',text:'signin_with',locale:'ko',width:260})).catch(()=>{gb.textContent='구글 로그인을 불러오지 못했어요.'});
  document.querySelectorAll('#nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
 }
 const find=id=>MARKETS.find(x=>x.id===id)||WALKS.find(x=>x.id===id)||EVENTS.find(x=>x.id===id);
@@ -692,6 +714,8 @@ document.addEventListener('click',ev=>{
  else if(ds.walkf){S.walkF=ds.walkf;render()}
  else if(ds.evf){S.evF=ds.evf;render()}
  else if(ds.coast){S.coast=ds.coast;render()}
+ else if(ds.logout){api({action:'logout',session:SESSION}).catch(()=>{});logoutLocal();toast('로그아웃했어요. 이 기기의 찜은 그대로 남아요');render()}
+ else if(ds.leave){if(!confirm('탈퇴하면 서버에 저장된 내 찜과 로그인 정보가 바로 지워져요. 이 기기의 찜은 남아요. 탈퇴할까요?'))return;api({action:'leave',session:SESSION}).then(r=>{logoutLocal();toast(r.msg||'탈퇴했어요');render()},()=>toast('탈퇴하지 못했어요. 잠시 후 다시 해 주세요'))}
  else if(ds.write){if($('#rvd').open)$('#rvd').close();openWrite(ds.write)}
  else if(ds.fix){openFix(ds.fix)}
  else if(ds.rvpage){openRv(ds.rvpage)}
@@ -706,7 +730,7 @@ document.addEventListener('click',ev=>{
  else if(ds.tday){S.tday=ds.tday;const op=$('#sheet').open&&$('#sheetBody').dataset.id;render();if(op)openSheet(op)}
  else if(ds.day!==undefined){}
  else if(ds.go){location.hash=ds.go}
- else if(ds.heart){const id=ds.heart;S.saved.has(id)?S.saved.delete(id):S.saved.add(id);store.set('saved',[...S.saved]);toast(S.saved.has(id)?'찜했어요':'찜을 해제했어요');render();if($('#sheet').open)openSheet(id)}
+ else if(ds.heart){const id=ds.heart;S.saved.has(id)?S.saved.delete(id):S.saved.add(id);store.set('saved',[...S.saved]);queueFav();toast(S.saved.has(id)?(!SESSION&&gReady()&&!store.get('favHint',false)?(store.set('favHint',true),'찜했어요 · 기록을 지우면 사라질 수 있어요. 찜 탭에서 로그인하면 보관돼요'):'찜했어요'):'찜을 해제했어요');render();if($('#sheet').open)openSheet(id)}
  else if(ds.open){openSheet(ds.open)}
  else if(ds.copy){const x=find(ds.copy),c=ds.copy[0];const txt=c==='m'?`${x.n} (${dayTxt(x)}) - ${x.a}`:c==='w'?`${x.n} ${kmTxt(x)} ${x.s} - ${x.a}`:`${x.n} ${md(evDate(x))} - ${x.place}`;
   navigator.clipboard?.writeText(txt).then(()=>toast('복사했어요'),()=>toast('복사할 수 없어요'))}
@@ -739,6 +763,7 @@ if(fe?.items?.length){FEST=fe;EVENTS=fe.items.map(f=>({...f,id:'f'+hash(f.n+f.st
 norm(MARKETS);norm(EVENTS);fillSgg();
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
 loadComm();
+startMember();
 }
 </script>
 </body>
