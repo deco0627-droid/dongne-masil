@@ -57,6 +57,7 @@ h2 button{margin-left:auto;font:14px "Noto Sans KR";background:none;border:0;col
 .hero{margin:14px -16px 0;padding:18px 16px 0;background:var(--gam);color:#fff;position:relative;overflow:hidden}
 .hero h1{font:34px/1.1 Jua,sans-serif;margin:0}
 .hero p{margin:6px 0 0;opacity:.95}
+.hchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.hchips button{border:0;border-radius:99px;padding:6px 12px;background:rgba(255,255,255,.2);color:#fff;font:inherit;font-size:14px;cursor:pointer}.hchips b{font-weight:800;margin-left:2px}
 .hero svg.scene{display:block;width:100%;height:auto;margin-top:8px}
 .scene .an{transform-box:fill-box}
 .scene .bob{animation:bob .9s ease-in-out infinite alternate}
@@ -278,7 +279,21 @@ const WALKS=[
  {id:'ws8',tide:'DT_0005',n:'송정해수욕장',r:'부산',a:'부산 해운대구 송정동',km:0,s:'모래',sea:'S',wash:true,info:'한적한 분위기의 맨발 해변. 부산시 세븐비치 맨발 명소.',src:[S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
  {id:'ws9',tide:'DT_0012',n:'속초해수욕장',r:'강원',a:'강원 속초시 조양동',km:0,s:'모래',sea:'E',wash:false,info:'강원관광재단이 맨발걷기 행사와 인증 챌린지를 여는 해변.',src:[S1('프레시안','https://www.pressian.com/pages/articles/2026110215103037433')]},
  {id:'w38',n:'영랑호 맨발 황톳길',r:'강원',a:'강원 속초시 영랑동',km:0,s:'황토',wash:false,info:'속초시 맨발걷기 공간의 출발점. 인증 챌린지 코스이기도 하다.',src:[S1('프레시안','https://www.pressian.com/pages/articles/2026110215103037433')]},
- {id:'w37',n:'애향운동장 황톳길',r:'제주',a:'제주 제주시 오라동',km:0.55,s:'황토',wash:false,info:'산책로를 따라 182m를 만든 뒤 363m를 늘려 545m가 됐다.',src:[S1('미디어제주','https://www.mediajeju.com/news/articleView.html?idxno=357721')]}
+ {id:'w37',n:'애향운동장 황톳길',r:'제주',a:'제주 제주시 오라동',km:0.55,s:'황토',wash:false,info:'산책로를 따라 182m를 만든 뒤 363m를 늘려 545m가 됐다.',src:[S1('미디어제주','https://www.mediajeju.com/news/articleView.html?idxno=357721')]},
+ {id:'w40',n:'대모산 맨발 치유길',r:'',a:'서울 강남구 일원동 한솔공원',km:0,s:'숲길',wash:false,info:'일원역~한솔근린공원 순환 흙길로, 잔돌이 거의 없어 푹신하다. 맨발걷기국민운동본부 박동창 회장이 2016년부터 매주 토요일 오후 3시 한솔공원에서 맨발걷기 숲길 힐링스쿨을 연다.',src:[S1('내 손안에 서울','https://mediahub.seoul.go.kr/archives/2008216')]},
+ {id:'w41',n:'배봉산 황톳길',r:'',a:'서울 동대문구 휘경동',km:0,s:'황토',wash:false,info:'회기역에서 가깝고 배봉산 둘레길과 이어진다. 신발장과 운동기구가 있다.',src:[S1('내 손안에 서울','https://mediahub.seoul.go.kr/archives/2009533')]},
+ {id:'w42',n:'발바닥공원 황톳길',r:'',a:'서울 도봉구 방학동',km:0.15,s:'황토',wash:false,info:'150m 황톳길과 지압길이 함께 있어 저녁 산책 코스로 인기다.',src:[S1('내 손안에 서울','https://mediahub.seoul.go.kr/archives/2009487')]},
+ {id:'w43',n:'남산 소나무힐링숲 황톳길',r:'',a:'서울 중구 예장동',km:0,s:'황토',wash:false,info:'남산 소나무숲 안의 황톳길.',src:[S1('내 손안에 서울','https://mediahub.seoul.go.kr/archives/2014529')]},
+ {id:'w44',n:'석수체육공원·꽃양묘장 맨발길',r:'',a:'경기 안양시 만안구 석수동',km:0,s:'흙길',wash:false,info:'2026년 7월 13일 새로 연 맨발길 두 곳.',src:[S1('서울신문','https://m.go.seoul.co.kr/news/2026/07/10/20260710500087')]},
+ {id:'w45',n:'수곡동 명품 황톳길',r:'',a:'충북 청주시 서원구 수곡동',km:1.1,s:'황토',wash:false,info:'360m로 시작해 사람이 몰리자 650m를 이어 붙인 1.1km 황톳길. 황토 체험장과 안개분수가 있다.',src:[S1('서울신문','https://m.seoul.co.kr/news/2024/10/22/20241022029002')]},
+ {id:'w46',n:'옥화자연휴양림 황톳길',r:'',a:'충북 청주시 상당구 미원면',km:0.3,s:'황토',wash:false,info:'숲속의집에서 숲놀이터까지 300m 황톳길.',src:[S1('서울신문','https://m.seoul.co.kr/news/2024/10/22/20241022029002')]},
+ {id:'w47',n:'울산대공원 메타세쿼이아 숲길',r:'',a:'울산 남구 대공원로',km:0.06,s:'황토',wash:false,info:'270m 메타세쿼이아 숲길 안에 60m 황토 맨발 산책로가 있다. 정문에서 걸어서 15분.',src:[S1('텔트립','https://www.telltrip.com/domestic-travel/ulsan-grand-park-metasequoia-barefoot-trail/')]},
+ {id:'w48',n:'송정 박상진호수공원 황톳길',r:'',a:'울산 북구 송정동',km:0.3,s:'황토',wash:true,info:'호수공원 정비 때 새로 만든 300m 황토 맨발길. 겨울에는 세족장을 쉬니 미리 확인하자.',src:[S1('텔트립','https://www.telltrip.com/domestic-travel/ulsan-park-sangjin-lake-park-barefoot-trail/')]},
+ {id:'w49',n:'대방공원 맨발산책로 황톳길',r:'',a:'경남 창원시 성산구 대방동',km:0,s:'황토',wash:true,info:'대방공원 경관녹지에 2025년 6월 준공. 신발장과 세족장이 있다.',src:[S1('파이낸셜뉴스','https://www.fnnews.com/news/202506101005577601')]},
+ {id:'w50',n:'문경새재 맨발길',r:'',a:'경북 문경시 문경읍 새재로',km:0,s:'흙길',wash:true,info:'옛 과거길 흙길. 마사토를 보충해 관리하고 세족장에 물기 말리는 에어건이 있다. 해마다 맨발페스티벌이 열린다.',src:[S1('경북매일','https://kbmaeil.com/article/20250425500103')]},
+ {id:'w51',n:'소산오름 편백나무 숲길',r:'',a:'제주 제주시 아라동',km:0,s:'숲길',wash:false,info:'아라동 역사문화탐방길 2코스(산천단~소산오름~편백쉼터). 편백숲에서 맨발로 걷는 사람이 늘고 있다.',src:[S1('서울신문','https://m.seoul.co.kr/news/2023/09/15/20230915500028')]},
+ {id:'w52',n:'소양면 황토 맨발걷기 체험장',r:'',a:'전북 완주군 소양면',km:0,s:'황토',wash:false,info:'행정복지센터 옛 분수대 자리에 만든 330㎡ 황토 체험장(2024년 6월 개장).',src:[S1('전북일보','https://www.jjan.kr/article/20240607580015')]},
+ {id:'w53',n:'V랜드공원 황토맨발길',r:'',a:'전남 강진군 강진읍',km:0,s:'황토',wash:false,info:'강진 V랜드공원 안의 황토 맨발길.',src:[S1('위키트리','https://www.wikitree.co.kr/articles/957204')]},
 ];
 // 축제 데이터가 아직 없을 때 보여 줄 예시
 const EV_SAMPLE=[
@@ -405,7 +420,9 @@ function home(){
   <g transform="translate(0 3)">${face}</g><path d="M44 54q6 8 12 0z" fill="#3a2416"/></g></g>`;
  const scene=`<svg class="scene" viewBox="0 0 400 150" aria-hidden="true"><path d="M0 150V120q100-14 200-4t200-6v40z" fill="#c9431d"/>${stall}${walker}${party}</svg>`;
  const wx=w?`<div class="wx">${skyIco(w.sky)}<b>${esc(wxRegion(S.region).city)} ${wxSummary(w)}</b><div class="scores">${pill('나들이',weatherScore(w,'out'))}${pill('맨발걷기',weatherScore(w,'walk'))}${pill('야외 축제',weatherScore(w,'out'))}</div>${airLine(S.region,d)}</div>`:'';
- return `<section class="hero"><h1>${S.day===0?'오늘':md(d)}, 장 서는 곳 ${ms.length}곳</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p>${wx}${scene}</section>
+ const HEAD=['오늘은 어디로 마실 갈까요?','장 보고, 맨발로 걷고, 축제 즐기고','발길 닿는 곳마다 행복한 하루','가까운 곳에 소소한 즐거움이 있어요','오늘도 가볍게 동네 한 바퀴','흙 밟고 바람 쐬러 나가 볼까요?','우리 동네 이야기가 열리는 날'];
+ const evN=EVENTS.filter(x=>inR(x)&&x.start<=key(d)&&(x.end||x.start)>=key(d)).length;
+ return `<section class="hero"><h1>${S.day===0?HEAD[(today.getDate()+today.getMonth())%HEAD.length]:md(d)+'엔 어디로 마실 갈까요?'}</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p><div class="hchips"><button data-go="market">장 서는 곳 <b>${ms.length}</b></button><button data-go="walk">맨발길 <b>${ws.length}</b></button><button data-go="event">축제·공연 <b>${evN}</b></button></div>${wx}${scene}</section>
  ${WX?.sample?'<p class="note">날씨는 예시예요. 공공데이터 인증키를 연결하면 기상청 예보로 바뀌어요.</p>':''}
  ${dayStrip('out')}
  <div class="list">${ms.length?ms.slice(0,6).map(mItem).join('')+(ms.length>6?`<button class="more" data-go="market">${ms.length-6}곳 더 보기</button>`:''):`<p class="empty">이 날은 장이 서지 않아요. 다른 날짜를 골라 보세요.</p>`}</div>
