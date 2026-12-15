@@ -14,17 +14,21 @@
  *  - setup 실행 기록(로그)에 나오는 관리자 키를 관리자 페이지에 넣으면 신고함·비공개 후기를 볼 수 있습니다.
  *  - 시트에서 직접 hidden 칸을 TRUE 로 바꿔도 숨겨집니다.
  *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 확인됨 / 반려 (반려는 앱에서 숨김)
+ *  - 정보 수정 제보(사진으로 운영시간 등 알려 주기): '정보수정' 탭. 관리자 페이지에서 고친 내용을 적고 '반영'하면 앱에 바로 보입니다.
+ *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
  *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
  */
 
 const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
 const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review'];
 const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review'];
+const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client'];
+const SHEET = { review: '후기', place: '제보', fix: '정보수정' };
 const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
 
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  [['후기', REVIEW_COLS], ['제보', PLACE_COLS]].forEach(([name, cols]) => {
+  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS]].forEach(([name, cols]) => {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }
     else { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; cols.forEach(c => { if (!head.includes(c)) sh.getRange(1, sh.getLastColumn() + 1).setValue(c); }); }
@@ -58,7 +62,8 @@ function doGet(e) {
   const places = rows('제보').filter(r => state(r) === 'shown' && r.status !== '반려').map(r => ({
     id: r.id, ts: r.ts, kind: r.kind, n: r.n, a: r.a, detail: safeJson(r.detail), src: r.src, name: r.name, country: r.country, status: r.status,
     photos: String(r.photos || '').split(' ').filter(Boolean) }));
-  const out = JSON.stringify({ ok: true, reviews, places });
+  const fixes = rows('정보수정').filter(r => r.status === '반영' && r.answer).map(r => ({ id: r.id, ts: r.ts, target: r.target, field: r.field, answer: r.answer, name: r.name }));
+  const out = JSON.stringify({ ok: true, reviews, places, fixes });
   try { cache.put('list', out, 60); } catch (err) {}
   return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
 }
@@ -73,7 +78,7 @@ function doPost(e) {
     const client = clip(b.client, 40);
     const cache = CacheService.getScriptCache();
     if (client && cache.get('rate:' + client)) return json({ ok: false, msg: '잠시 후에 다시 올려 주세요.' });
-    const res = b.action === 'review' ? addReview(b) : b.action === 'place' ? addPlace(b) : { ok: false, msg: '알 수 없는 요청' };
+    const res = b.action === 'review' ? addReview(b) : b.action === 'place' ? addPlace(b) : b.action === 'fix' ? addFix(b) : { ok: false, msg: '알 수 없는 요청' };
     if (res.ok) { if (client) cache.put('rate:' + client, '1', 30); cache.remove('list'); }
     return json(res);
   } finally { lock.releaseLock(); }
@@ -88,11 +93,13 @@ function adminList(key) {
   return json({ ok: true,
     reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
     privateReviews: rv.filter(r => !isTrue(r.public) && state(r) !== 'removed').map(r => pick(r, 'review')),
-    pending: pl.filter(r => r.status === '확인 대기' && state(r) !== 'removed').map(r => pick(r, 'place')) });
+    pending: pl.filter(r => r.status === '확인 대기' && state(r) !== 'removed').map(r => pick(r, 'place')),
+    fixes: rows('정보수정').filter(r => r.status === '확인 대기').map(r => ({ kind: 'fix', id: r.id, ts: r.ts, name: r.name, country: r.country, reports: 0, title: (r.targetName || r.target) + ' · ' + r.field, field: r.field, text: r.text,
+      photos: String(r.photos || '').split(' ').filter(Boolean) })) });
 }
 function moderate(b) {
   if (!isAdmin(b.key)) return json({ ok: false, msg: '관리자 키가 맞지 않아요.' });
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(b.kind === 'place' ? '제보' : '후기');
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET[b.kind] || '후기');
   const data = sh.getDataRange().getValues(), head = data[0];
   for (let i = 1; i < data.length; i++) if (String(data[i][0]) === String(b.id)) {
     const set = (c, v) => sh.getRange(i + 1, head.indexOf(c) + 1).setValue(v);
@@ -100,6 +107,8 @@ function moderate(b) {
     else if (b.decision === 'delete') set('review', '삭제');
     else if (b.decision === 'verify') set('status', '확인됨');
     else if (b.decision === 'reject') set('status', '반려');
+    else if (b.decision === 'apply') { set('answer', clip(b.answer, 300)); set('status', '반영'); }
+    else if (b.decision === 'dismiss') set('status', '반려');
     CacheService.getScriptCache().remove('list');
     return json({ ok: true });
   }
@@ -117,6 +126,20 @@ function addReview(b) {
   append('후기', REVIEW_COLS, { id, ts: new Date().toISOString(), target, targetName: clip(b.targetName, 80), name, country: clip(b.country, 2).toUpperCase(),
     rating: Math.max(0, Math.min(5, +b.rating || 0)), cond: clip(b.cond, 20), text, photos: photos.join(' '), public: b.public !== false, reports: 0, hidden: false, client: clip(b.client, 40) });
   return { ok: true, id, msg: b.public === false ? '관리자에게만 전달했어요.' : '후기를 올렸어요.' };
+}
+
+const FIELDS = ['운영시간', '휴무일', '장날', '주차', '세족장', '위치', '기간', '기타'];
+function addFix(b) {
+  const name = clip(b.name, 20), target = clip(b.target, 60), text = clip(b.text, 400);
+  const field = FIELDS.includes(b.field) ? b.field : '기타';
+  if (!name || !target) return { ok: false, msg: '닉네임을 적어 주세요.' };
+  if (!text && !(b.photos || []).length) return { ok: false, msg: '내용이나 사진을 넣어 주세요.' };
+  const bad = check(name + ' ' + text); if (bad) return { ok: false, msg: bad };
+  const photos = savePhotos(b.photos);
+  const id = Utilities.getUuid().slice(0, 8);
+  append('정보수정', FIX_COLS, { id, ts: new Date().toISOString(), target, targetName: clip(b.targetName, 80), field, text, photos: photos.join(' '),
+    name, country: clip(b.country, 2).toUpperCase(), status: '확인 대기', answer: '', client: clip(b.client, 40) });
+  return { ok: true, id, msg: '고마워요! 관리자가 확인한 뒤 반영할게요.' };
 }
 
 function addPlace(b) {

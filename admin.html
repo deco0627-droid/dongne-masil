@@ -165,6 +165,7 @@ const STATE = { reported: '신고 2건 이상 · 숨김', recheck: '신고 10건
 const modCard = (x, btns) => `<div class="card"><h3>${esc(x.title || '')}${STATE[x.state] ? `<span class="badge">${STATE[x.state]}</span>` : ''}</h3>
   <p class="meta">${esc(x.name)} · ${esc(x.country || '')} · ${esc(String(x.ts).slice(0, 10))} · 신고 ${x.reports}건${x.status ? ' · ' + esc(x.status) : ''}</p>
   <p>${esc(x.text || '')}</p>${(x.photos || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt=""></a>`).join('')}
+  ${x.kind === 'fix' ? `<label class="meta" for="ans-${esc(x.id)}">앱에 보일 내용 (사진을 보고 고쳐 적어 주세요)</label><textarea id="ans-${esc(x.id)}" rows="2" style="width:100%">${esc(x.text || '')}</textarea>` : ''}
   <div class="row">${btns.map(([d, l, pri]) => `<button class="${pri ? 'pri' : ''}" data-mod="${d}" data-kind="${x.kind}" data-id="${esc(x.id)}">${l}</button>`).join('')}</div></div>`;
 async function loadMod() {
   if (!cfg.reviewApi) return $('#amsg').textContent = '아직 후기 서버(Apps Script) 주소가 config.json 에 없어요.';
@@ -175,14 +176,17 @@ async function loadMod() {
     $('#amsg').textContent = '';
     $('#mod').innerHTML = `<h3 class="sub">신고함 ${j.reported.length}건</h3>${j.reported.map(x => modCard(x, [['ok', x.state === 'recheck' ? '계속 공개' : '괜찮음', 1], ['delete', '삭제']])).join('') || '<p class="note">신고된 글이 없어요.</p>'}
       <h3 class="sub">확인 대기 제보 ${j.pending.length}건</h3>${j.pending.map(x => modCard(x, [['verify', '확인됨', 1], ['reject', '반려'], ['delete', '삭제']])).join('') || '<p class="note">확인할 제보가 없어요.</p>'}
+      <h3 class="sub">사진으로 온 정보 수정 ${(j.fixes || []).length}건</h3>${(j.fixes || []).map(x => modCard(x, [['apply', '반영', 1], ['dismiss', '반려']])).join('') || '<p class="note">확인할 정보 수정이 없어요. (Code.gs 를 새 버전으로 배포해야 이 칸이 채워져요)</p>'}
       <h3 class="sub">비공개 후기 ${j.privateReviews.length}건</h3>${j.privateReviews.map(x => modCard(x, [['delete', '삭제']])).join('') || '<p class="note">비공개 후기가 없어요.</p>'}`;
   } catch (e) { $('#amsg').textContent = '불러오지 못했어요.'; }
 }
 $('#aload').addEventListener('click', loadMod);
 $('#mod').addEventListener('click', async e => {
-  const b = e.target.closest('[data-mod]'); if (!b) return; b.disabled = true;
+  const b = e.target.closest('[data-mod]'); if (!b) return;
+  if (b.dataset.mod === 'apply' && !$('#ans-' + b.dataset.id)?.value.trim()) return $('#amsg').textContent = '앱에 보일 내용을 적어 주세요.';
+  b.disabled = true;
   const r = await (await fetch(cfg.reviewApi, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: 'moderate', key: $('#akey').value.trim(), kind: b.dataset.kind, id: b.dataset.id, decision: b.dataset.mod }) })).json().catch(() => ({}));
+    body: JSON.stringify({ action: 'moderate', key: $('#akey').value.trim(), kind: b.dataset.kind, id: b.dataset.id, decision: b.dataset.mod, answer: $('#ans-' + b.dataset.id)?.value.trim() }) })).json().catch(() => ({}));
   if (!r.ok) { b.disabled = false; return $('#amsg').textContent = r.msg || '처리하지 못했어요.'; }
   loadMod();
 });
