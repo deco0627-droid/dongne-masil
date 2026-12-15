@@ -178,7 +178,7 @@ const cfg = (await getJSON('data/config.json')) || {};
 $('#akey').value = store.get('akey');
 const STATE = { reported: '신고 2건 이상 · 숨김', recheck: '신고 10건 이상 · 재확인' };
 const modCard = (x, btns) => `<div class="card"><h3>${esc(x.title || '')}${STATE[x.state] ? `<span class="badge">${STATE[x.state]}</span>` : ''}</h3>
-  <p class="meta">${esc(x.name)} · ${esc(x.country || '')} · ${esc(String(x.ts).slice(0, 10))} · 신고 ${x.reports}건${x.status ? ' · ' + esc(x.status) : ''}</p>
+  <p class="meta">${esc(x.name)} · ${x.country && x.country !== 'KR' ? '<b class="bad">해외 ' + esc(x.country) + '</b>' : esc(x.country || '')} · ${esc(String(x.ts).slice(0, 10))} · 신고 ${x.reports}건${x.status ? ' · ' + esc(x.status) : ''}</p>
   <p>${esc(x.text || '')}</p>${(x.photos || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt=""></a>`).join('')}
   ${x.kind === 'fix' ? `<label class="meta" for="ans-${esc(x.id)}">앱에 보일 내용 (사진을 보고 고쳐 적어 주세요)</label><textarea id="ans-${esc(x.id)}" rows="2" style="width:100%">${esc(x.text || '')}</textarea>` : ''}
   <div class="row">${btns.map(([d, l, pri]) => `<button class="${pri ? 'pri' : ''}" data-mod="${d}" data-kind="${x.kind}" data-id="${esc(x.id)}">${l}</button>`).join('')}</div></div>`;

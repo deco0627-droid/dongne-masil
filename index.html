@@ -177,6 +177,7 @@ h4 small{font-weight:400;color:var(--sub)}
 .ph img{width:96px;height:96px;object-fit:cover;border-radius:10px;display:block}
 .rep{position:absolute;top:6px;right:6px;border:0;background:none;color:var(--sub);font-size:13px;min-height:36px;padding:0 6px;text-decoration:underline}
 .ub .rep{position:static;margin-top:6px;padding:0}
+.tag.abroad{background:light-dark(#e3eefc,#1e3350);color:light-dark(#1d5fa8,#9cc7ff)}
 .fixes{display:grid;gap:8px}.fixes div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gam);border-radius:12px;padding:10px 12px;display:grid;gap:2px}.fixes small{color:var(--sub);font-size:12px}
 .fixbtn{color:var(--ink,inherit)!important;font-weight:600!important}
 .wbtn{width:100%;min-height:48px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;color:var(--gam)}
@@ -503,7 +504,7 @@ async function country(){if(myCountry!==null)return myCountry;try{const r=await 
 async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,client:cid})});return r.json()}
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
-const who=(name,c,ts)=>`<b>${esc(name)}</b>${c?`<span>${esc(regionName(c))}</span>`:''}<span>${fmtDate(ts)}</span>`;
+const who=(name,c,ts)=>`<b>${esc(name)}</b>${c?(c==='KR'?`<span>${esc(regionName(c))}</span>`:`<span class="tag abroad" title="한국 밖에서 접속해 쓴 글">해외 · ${esc(regionName(c))}</span>`):''}<span>${fmtDate(ts)}</span>`;
 const photosHtml=(list,alt)=>list?.length?`<div class="ph">${list.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy"></a>`).join('')}</div>`:'';
 function reviewBlock(x){
  const list=COMM.reviews.filter(r=>r.target===x.id).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
