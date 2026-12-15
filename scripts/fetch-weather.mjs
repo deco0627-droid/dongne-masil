@@ -8,11 +8,21 @@ if (!KEY) { console.error('DATA_GO_KR_KEY 가 없습니다'); process.exit(1); }
 
 // 지역 대표 지점: 단기예보 격자(nx,ny), 중기 육상예보 구역, 중기 기온 지점
 const REGIONS = {
-  수도권: { city: '서울', nx: 60, ny: 127, land: '11B00000', ta: '11B10101' },
+  서울: { city: '서울', nx: 60, ny: 127, land: '11B00000', ta: '11B10101' },
+  인천: { city: '인천', nx: 55, ny: 124, land: '11B00000', ta: '11B20201' },
+  경기: { city: '수원', nx: 60, ny: 121, land: '11B00000', ta: '11B20601' },
   강원: { city: '춘천', nx: 73, ny: 134, land: '11D10000', ta: '11D10301' },
-  충청: { city: '대전', nx: 67, ny: 100, land: '11C20000', ta: '11C20401' },
-  전라: { city: '광주', nx: 58, ny: 74, land: '11F20000', ta: '11F20501' },
-  경상: { city: '대구', nx: 89, ny: 90, land: '11H10000', ta: '11H10701' },
+  충북: { city: '청주', nx: 69, ny: 106, land: '11C10000', ta: '11C10301' },
+  충남: { city: '홍성', nx: 55, ny: 106, land: '11C20000', ta: '11C20104' },
+  대전: { city: '대전', nx: 67, ny: 100, land: '11C20000', ta: '11C20401' },
+  세종: { city: '세종', nx: 66, ny: 103, land: '11C20000', ta: '11C20404' },
+  전북: { city: '전주', nx: 63, ny: 89, land: '11F10000', ta: '11F10201' },
+  '전남·광주': { city: '광주', nx: 58, ny: 74, land: '11F20000', ta: '11F20501' },
+  대구: { city: '대구', nx: 89, ny: 90, land: '11H10000', ta: '11H10701' },
+  경북: { city: '안동', nx: 91, ny: 106, land: '11H10000', ta: '11H10501' },
+  부산: { city: '부산', nx: 98, ny: 76, land: '11H20000', ta: '11H20201' },
+  울산: { city: '울산', nx: 102, ny: 84, land: '11H20000', ta: '11H20101' },
+  경남: { city: '창원', nx: 90, ny: 77, land: '11H20000', ta: '11H20301' },
   제주: { city: '제주', nx: 52, ny: 38, land: '11G00000', ta: '11G00201' }
 };
 
@@ -22,12 +32,11 @@ const ymd = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTC
 const iso = s => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
 const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
 
-// 단기예보 발표: 02,05,08,11,14,17,20,23시 (+10분 뒤 제공)
+// 단기예보: 오늘 하루 전체가 담긴 02시 발표 (02:15 이전엔 전날 23시)
 function vilageBase() {
-  const h = kst.getUTCHours(), m = kst.getUTCMinutes(), cur = h * 60 + m - 15;
-  const hs = [2, 5, 8, 11, 14, 17, 20, 23].filter(x => x * 60 <= cur);
-  if (!hs.length) return { date: ymd(addDays(kst, -1)), time: '2300' };
-  return { date: ymd(kst), time: pad(hs.at(-1)) + '00' };
+  const cur = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  if (cur >= 2 * 60 + 15) return { date: ymd(kst), time: '0200' };
+  return { date: ymd(addDays(kst, -1)), time: '2300' };
 }
 // 중기예보 발표: 06시, 18시
 function midBase() {
