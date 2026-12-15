@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: '20 */3 * * *'   # 3시간마다 날씨 (UTC 기준)
     - cron: '40 21 * * *'    # 매일 오전 6:40(KST) 축제
+    - cron: '10 22 1 * *'    # 매달 2일 오전 7:10(KST) 장터
   workflow_dispatch:
 
 permissions:
@@ -24,6 +25,7 @@ jobs:
         run: echo "저장소 Settings > Secrets 에 DATA_GO_KR_KEY 를 넣으면 자동 업데이트가 시작됩니다"
       - name: 날씨
         if: env.HAS_KEY == 'true'
+        continue-on-error: true
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/fetch-weather.mjs
@@ -32,6 +34,11 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/fetch-festivals.mjs || echo "축제 업데이트 실패, 기존 데이터 유지"
+      - name: 장터 (한 달에 한 번)
+        if: env.HAS_KEY == 'true' && (github.event.schedule == '10 22 1 * *' || github.event_name == 'workflow_dispatch')
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/fetch-markets.mjs || echo "장터 업데이트 실패, 기존 데이터 유지"
       - name: 바뀐 데이터 커밋
         if: env.HAS_KEY == 'true'
         run: |
