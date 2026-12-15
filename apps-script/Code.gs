@@ -92,6 +92,7 @@ function adminList(key) {
   const rv = rows('후기'), pl = rows('제보');
   return json({ ok: true,
     reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
+    recent: rv.filter(r => isTrue(r.public) && state(r) === 'shown').slice(-50).reverse().map(r => pick(r, 'review')),
     privateReviews: rv.filter(r => !isTrue(r.public) && state(r) !== 'removed').map(r => pick(r, 'review')),
     pending: pl.filter(r => r.status === '확인 대기' && state(r) !== 'removed').map(r => pick(r, 'place')),
     fixes: rows('정보수정').filter(r => r.status === '확인 대기').map(r => ({ kind: 'fix', id: r.id, ts: r.ts, name: r.name, country: r.country, reports: 0, title: (r.targetName || r.target) + ' · ' + r.field, field: r.field, text: r.text,
