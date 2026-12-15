@@ -34,6 +34,16 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/fetch-festivals.mjs || echo "축제 업데이트 실패, 기존 데이터 유지"
+      - name: 물때 (하루 한 번)
+        if: env.HAS_KEY == 'true' && (github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch')
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/fetch-tides.mjs || echo "물때 업데이트 실패, 기존 데이터 유지"
+      - name: 지자체 맨발길 (하루 한 번)
+        if: env.HAS_KEY == 'true' && (github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch')
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/fetch-walks.mjs || echo "맨발길 업데이트 실패, 기존 데이터 유지"
       - name: 장터 (한 달에 한 번)
         if: env.HAS_KEY == 'true' && (github.event.schedule == '10 22 1 * *' || github.event_name == 'workflow_dispatch')
         env:
