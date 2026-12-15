@@ -525,7 +525,7 @@ function mergePlaces(){
 }
 async function loadComm(){if(!CFG.reviewApi)return;try{const j=await (await fetch(CFG.reviewApi+'?action=list')).json();if(j.ok){COMM={fixes:[],...j};mergePlaces();fillSgg();if(!$('#sheet').open&&document.activeElement?.id!=='q')render()}}catch(e){}}
 async function shrink(file){const img=await createImageBitmap(file);const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8)}
-const CONDS=['좋음','촉촉함','질척함','낙엽 많음','얼었음','공사 중'];
+const CONDS=['좋음','부드러움','촉촉함','질척함','딱딱함','반질반질 미끄러움','돌·모래 섞임','낙엽 많음','얼었음','공사 중'];
 const PARK=['편함','보통','불편'],FOOD=['맛있음','보통','아쉬움'];
 const chipRow=(lab,key,list)=>`<label>${lab}</label><div class="chips" style="--k:var(--plum)">${list.map(c=>`<button type="button" data-pick="${key}:${c}" aria-pressed="false">${c}</button>`).join('')}</div>`;
 function evalBlock(x){
@@ -643,7 +643,7 @@ function openSheet(id){
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)}
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('button,dialog');if(!t)return;
- if(t.id==='sheet'){t.close();return}
+ if(t.id==='sheet'){if(ev.target===t)t.close();return}
  const ds=t.dataset;
  if(ds.day){S.day=+ds.day;S.tday=null;render()}
  else if(ds.walkf){S.walkF=ds.walkf;render()}
