@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>동네마실</title>
-<meta name="claude:search" content="동네마실은 전국 5일장 장날 달력, 맨발걷기 황톳길 안내, 지역 축제와 공연 정보를 날씨와 함께 보여 주는 모바일 생활 앱입니다. 날짜를 고르면 그날 열리는 장과 나들이·맨발걷기 날씨 점수를 보고, 출처가 달린 황톳길 정보와 작년 축제 기록을 확인하며, 카카오맵·네이버지도·구글지도로 길을 찾고, 갯벌·해변 맨발길의 이달 물때표를 볼 수 있습니다. 지역은 시도와 시·군·구로 고를 수 있습니다. 감빛 주황의 친근한 동네 앱 화면에 하단 탭, 카드 목록, 상세 시트가 있습니다.">
+<meta name="claude:search" content="동네마실은 전국 5일장 장날 달력, 맨발걷기 황톳길 안내, 지역 축제와 공연 정보를 날씨와 함께 보여 주는 모바일 생활 앱입니다. 날짜를 고르면 그날 열리는 장과 나들이·맨발걷기 날씨 점수를 보고, 출처가 달린 황톳길 정보와 작년 축제 기록을 확인하며, 카카오맵·네이버지도·구글지도로 길을 찾고, 갯벌·해변 맨발길의 이달 물때표와 간조·만조 시각을 볼 수 있습니다. 지역은 시도와 시·군·구로 고를 수 있습니다. 감빛 주황의 친근한 동네 앱 화면에 하단 탭, 카드 목록, 상세 시트가 있습니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -37,6 +37,17 @@ header{position:sticky;top:0;z-index:5;background:var(--app);display:flex;align-
 .tgrid div.c b{display:block;font-size:14px}
 .tgrid div.t{outline:2px solid var(--gam)}
 .tgrid div.c.hi{color:#fff}
+.tgrid button.c{all:unset;cursor:pointer;border-radius:10px;padding:4px 0;font-size:12px;line-height:1.25;background:color-mix(in srgb,#2a8fc9 calc(var(--a)*70%),var(--bg))}
+.tgrid button.c:focus-visible{outline:3px solid var(--gam)}
+.tgrid button.c b{display:block;font-size:14px}
+.tgrid button.t{outline:2px solid var(--gam)}
+.tgrid button.c.hi{color:#fff}
+.tt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.tt b{width:100%;font-size:15px}
+.tt span{padding:6px 10px;border-radius:10px;font-weight:700;font-size:15px}
+.tt small{font-weight:400;font-size:12px;margin-left:5px;opacity:.8}
+.tt .lw{background:light-dark(#fbe9d0,#4a3518);color:light-dark(#8a4b00,#ffcf8a)}
+.tt .hw{background:light-dark(#d9ecf7,#16384c);color:light-dark(#145a85,#9fd3f2)}
 .coast{display:flex;gap:6px;margin:0 0 10px}
 .coast button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:40px;font-size:14px}
 .coast button[aria-pressed=true]{background:#1f6f9f;border-color:#1f6f9f;color:#fff}
@@ -99,6 +110,7 @@ nav a[aria-current=page]{color:var(--gam);font-weight:700}
 dialog{border:0;padding:0;width:100%;max-width:520px;margin:auto auto 0;border-radius:24px 24px 0 0;background:var(--app);color:var(--ink);max-height:88vh}
 dialog::backdrop{background:#0008}
 .sheet{padding:10px 20px 28px}
+.grab:focus{outline:none}
 .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
 .sheet h3{font:28px/1.15 Jua,sans-serif;margin:4px 0}
 .sheet h4{margin:16px 0 6px;font-size:16px}
@@ -196,19 +208,19 @@ const WALKS=[
  {id:'w30',n:'대구수목원 맨발황톳길',r:'경상',a:'대구 달서구',km:0,s:'황토',wash:false,info:'맨발로만 이용할 수 있는 수목원 안 황톳길.',src:[S1('대구신문','https://www.idaegu.co.kr/news/articleView.html?idxno=439233')]},
  {id:'w31',n:'봉무공원 단산지 둘레길',r:'경상',a:'대구 동구',km:3.2,s:'흙길',wash:false,info:'단산지 저수지를 도는 약 3.2km 흙길.',src:[S1('대구신문','https://www.idaegu.co.kr/news/articleView.html?idxno=439233')]},
  {id:'w32',n:'황성공원 천년 맨발길',r:'경상',a:'경북 경주시',km:0,s:'황토',wash:false,info:'전 구간이 황톳길이라 관광객에게도 인기다.',src:[S1('대구신문','https://www.idaegu.co.kr/news/articleView.html?idxno=439233')]},
- {id:'w33',n:'송도솔밭 맨발길',r:'경상',a:'경북 포항시',km:0,s:'모래',sea:'E',wash:false,info:'포항시 맨발로(路) 30선 가운데 가장 잘 알려진 솔밭길.',src:[S1('대구신문','https://www.idaegu.co.kr/news/articleView.html?idxno=439233')]},
+ {id:'w33',n:'송도솔밭 맨발길',r:'경상',a:'경북 포항시',km:0,s:'모래',sea:'E',tide:'DT_0091',wash:false,info:'포항시 맨발로(路) 30선 가운데 가장 잘 알려진 솔밭길.',src:[S1('대구신문','https://www.idaegu.co.kr/news/articleView.html?idxno=439233')]},
  {id:'w34',n:'남원천 맨발 황톳길',r:'경상',a:'경북 영주시',km:0,s:'황토',wash:false,info:'영주시가 남원천변에 만든 황톳길.',src:[S1('대구경북뉴스','http://dgn.kr/bbs/board.php?bo_table=news&wr_id=138748')]},
  {id:'w35',n:'황산공원 황톳길',r:'경상',a:'경남 양산시',km:0,s:'황토',wash:false,info:'낙동강 변 황산공원 안 황톳길.',src:[S1('KNN','https://news.knn.co.kr/news/article/156021')]},
  {id:'w36',n:'율하천공원 황톳길',r:'경상',a:'경남 김해시',km:0,s:'황토',wash:false,info:'율하천 변 공원의 황톳길.',src:[S1('KNN','https://news.knn.co.kr/news/article/156021')]},
- {id:'ws1',n:'하나개해수욕장',r:'인천',a:'인천 중구 무의도',km:1,s:'갯벌',sea:'W',wash:false,info:'1km 백사장과 넓은 갯벌. 맨발 걷기와 갯벌 체험을 할 수 있고 입장료가 없다. 문의 032-751-8833. 주말엔 무의도 진입이 막히니 일찍 가는 게 좋다.',src:[S1('인천광역시','https://www.incheon.go.kr/cn/CN010701/3021261')]},
- {id:'ws2',n:'을왕리해수욕장',r:'인천',a:'인천 중구 을왕동',km:0,s:'갯벌',sea:'W',wash:false,info:'간조 때 갯벌이 드러나 자유롭게 걸을 수 있다. 맨발 허용 구역은 현장 안내를 따르자.',src:[S1('뉴스1','https://www.news1.kr/amp/local/incheon/6244455')]},
- {id:'ws3',n:'서천갯벌·장항송림',r:'충남',a:'충남 서천군 장항읍',km:0,s:'갯벌',sea:'W',wash:false,info:'유네스코 세계자연유산 갯벌. 소나무 숲길과 250m 스카이워크가 이어지고 맨발걷기 프로그램이 열린다.',src:[S1('천지일보','https://www.newscj.com/news/articleView.html?idxno=3077187')]},
- {id:'ws4',n:'대천해수욕장',r:'충남',a:'충남 보령시 신흑동',km:0,s:'모래',sea:'W',wash:false,info:'바닷물을 머금은 모래를 걷는 슈퍼 어싱 장소로 맨발 걷기 행사가 열린다.',src:[S1('한국일보','https://www.hankookilbo.com/News/Read/A2024042913580000912')]},
- {id:'ws5',n:'다대포해수욕장',r:'부산',a:'부산 사하구 다대동',km:2,s:'모래',sea:'S',wash:true,info:'부산 맨발걷기의 대표 해변. 노을 명소이고 맨발걷기 행사와 슈퍼어싱 페스티벌이 열린다.',src:[S1('부산일보','https://www.busan.com/view/busan/view.php?code=2024032912155213989'),S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
- {id:'ws6',n:'해운대해수욕장',r:'부산',a:'부산 해운대구 우동',km:0,s:'모래',sea:'S',wash:true,info:'부산시가 맨발걷기 명소로 소개하는 세븐비치 가운데 하나.',src:[S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
- {id:'ws7',n:'광안리해수욕장',r:'부산',a:'부산 수영구 광안동',km:0,s:'모래',sea:'S',wash:true,info:'광안대교를 보며 걷는 맨발 해변. 부산시 세븐비치 맨발 명소.',src:[S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
- {id:'ws8',n:'송정해수욕장',r:'부산',a:'부산 해운대구 송정동',km:0,s:'모래',sea:'S',wash:true,info:'한적한 분위기의 맨발 해변. 부산시 세븐비치 맨발 명소.',src:[S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
- {id:'ws9',n:'속초해수욕장',r:'강원',a:'강원 속초시 조양동',km:0,s:'모래',sea:'E',wash:false,info:'강원관광재단이 맨발걷기 행사와 인증 챌린지를 여는 해변.',src:[S1('프레시안','https://www.pressian.com/pages/articles/2026110215103037433')]},
+ {id:'ws1',tide:'DT_0001',n:'하나개해수욕장',r:'인천',a:'인천 중구 무의도',km:1,s:'갯벌',sea:'W',wash:false,info:'1km 백사장과 넓은 갯벌. 맨발 걷기와 갯벌 체험을 할 수 있고 입장료가 없다. 문의 032-751-8833. 주말엔 무의도 진입이 막히니 일찍 가는 게 좋다.',src:[S1('인천광역시','https://www.incheon.go.kr/cn/CN010701/3021261')]},
+ {id:'ws2',tide:'DT_0001',n:'을왕리해수욕장',r:'인천',a:'인천 중구 을왕동',km:0,s:'갯벌',sea:'W',wash:false,info:'간조 때 갯벌이 드러나 자유롭게 걸을 수 있다. 맨발 허용 구역은 현장 안내를 따르자.',src:[S1('뉴스1','https://www.news1.kr/amp/local/incheon/6244455')]},
+ {id:'ws3',tide:'DT_0018',n:'서천갯벌·장항송림',r:'충남',a:'충남 서천군 장항읍',km:0,s:'갯벌',sea:'W',wash:false,info:'유네스코 세계자연유산 갯벌. 소나무 숲길과 250m 스카이워크가 이어지고 맨발걷기 프로그램이 열린다.',src:[S1('천지일보','https://www.newscj.com/news/articleView.html?idxno=3077187')]},
+ {id:'ws4',tide:'DT_0025',n:'대천해수욕장',r:'충남',a:'충남 보령시 신흑동',km:0,s:'모래',sea:'W',wash:false,info:'바닷물을 머금은 모래를 걷는 슈퍼 어싱 장소로 맨발 걷기 행사가 열린다.',src:[S1('한국일보','https://www.hankookilbo.com/News/Read/A2024042913580000912')]},
+ {id:'ws5',tide:'DT_0005',n:'다대포해수욕장',r:'부산',a:'부산 사하구 다대동',km:2,s:'모래',sea:'S',wash:true,info:'부산 맨발걷기의 대표 해변. 노을 명소이고 맨발걷기 행사와 슈퍼어싱 페스티벌이 열린다.',src:[S1('부산일보','https://www.busan.com/view/busan/view.php?code=2024032912155213989'),S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
+ {id:'ws6',tide:'DT_0005',n:'해운대해수욕장',r:'부산',a:'부산 해운대구 우동',km:0,s:'모래',sea:'S',wash:true,info:'부산시가 맨발걷기 명소로 소개하는 세븐비치 가운데 하나.',src:[S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
+ {id:'ws7',tide:'DT_0005',n:'광안리해수욕장',r:'부산',a:'부산 수영구 광안동',km:0,s:'모래',sea:'S',wash:true,info:'광안대교를 보며 걷는 맨발 해변. 부산시 세븐비치 맨발 명소.',src:[S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
+ {id:'ws8',tide:'DT_0005',n:'송정해수욕장',r:'부산',a:'부산 해운대구 송정동',km:0,s:'모래',sea:'S',wash:true,info:'한적한 분위기의 맨발 해변. 부산시 세븐비치 맨발 명소.',src:[S1('부산시','https://www.busan.go.kr/news/totalnews01/view?dataNo=70883&gugun=Next')]},
+ {id:'ws9',tide:'DT_0012',n:'속초해수욕장',r:'강원',a:'강원 속초시 조양동',km:0,s:'모래',sea:'E',wash:false,info:'강원관광재단이 맨발걷기 행사와 인증 챌린지를 여는 해변.',src:[S1('프레시안','https://www.pressian.com/pages/articles/2026110215103037433')]},
  {id:'w38',n:'영랑호 맨발 황톳길',r:'강원',a:'강원 속초시 영랑동',km:0,s:'황토',wash:false,info:'속초시 맨발걷기 공간의 출발점. 인증 챌린지 코스이기도 하다.',src:[S1('프레시안','https://www.pressian.com/pages/articles/2026110215103037433')]},
  {id:'w37',n:'애향운동장 황톳길',r:'제주',a:'제주 제주시 오라동',km:0.55,s:'황토',wash:false,info:'산책로를 따라 182m를 만든 뒤 363m를 늘려 545m가 됐다.',src:[S1('미디어제주','https://www.mediajeju.com/news/articleView.html?idxno=357721')]}
 ];
@@ -261,7 +273,8 @@ const skyIco=sky=>{const s=sky||'';
  if(/구름/.test(s))return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="15" cy="15" r="7" fill="#f6b73c"/><path d="M12 31a6 6 0 0 1 1.6-11.8A8 8 0 0 1 29 21a5 5 0 0 1 0 10z" fill="#dfe5ea"/></svg>';
  return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="8" fill="#f6b73c"/><g stroke="#f6b73c" stroke-width="2.5" stroke-linecap="round"><path d="M20 5v4M20 31v4M5 20h4M31 20h4M9.4 9.4l2.8 2.8M27.8 27.8l2.8 2.8M9.4 30.6l2.8-2.8M27.8 12.2l2.8-2.8"/></g></svg>'};
 const dot=sc=>sc?`<i class="${sc.s>=75?'g':sc.s>=50?'m':'b'}"></i>`:'';
-const pill=(name,sc)=>sc?`<span class="sc">${dot(sc)}${name} ${sc.label}</span>`:'';
+const why1=sc=>sc.s<75&&sc.why[0]!=='다니기 좋아요'?' · '+esc(sc.why[0]):'';
+const pill=(name,sc)=>sc?`<span class="sc">${dot(sc)}${name} ${sc.label}${why1(sc)}</span>`:'';
 const wxSummary=w=>`${esc(w.sky)} · ${Math.round(w.tmin)}° / ${Math.round(w.tmax)}° · 강수 ${w.pop}%`;
 function wxBlock(r,d,kind,label){
  const w=wxOn(r,d);if(!w)return '';const sc=weatherScore(w,kind);
@@ -281,7 +294,7 @@ const heart=id=>`<button class="heart" data-heart="${id}" aria-pressed="${S.save
 const dayTxt=m=>m.d.join('·')+'일장';
 const mItem=m=>`<div class="item km"><span class="ico">${esc(m.n[0])}</span><button data-open="${m.id}"><h3>${esc(m.n)}</h3><p>${esc(m.a)} · ${dayTxt(m)}</p><div class="tags">${m.t.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></button>${heart(m.id)}</div>`;
 const kmTxt=w=>w.km?(w.km>=1?w.km+'km':Math.round(w.km*1000)+'m'):'';
-const wItem=w=>{const sc=weatherScore(wxOn(w.r,addD(today,S.day)),'walk');return `<div class="item kw"><span class="ico" style="font-size:${w.km?15:13}px">${w.km?kmTxt(w):esc(w.s)}</span><button data-open="${w.id}"><h3>${esc(w.n)}</h3><p>${esc(w.a)} · ${esc(w.s)}</p><div class="tags">${w.wash?'<span class="tag">세족장</span>':''}<span class="tag">출처 ${esc(w.src[0].t)}</span>${sc?`<span class="sc">${dot(sc)}맨발 ${sc.label}</span>`:''}</div></button>${heart(w.id)}</div>`};
+const wItem=w=>{const sc=w.s==='실내'?null:weatherScore(wxOn(w.r,addD(today,S.day)),'walk');return `<div class="item kw"><span class="ico" style="font-size:${w.km?15:13}px">${w.km?kmTxt(w):esc(w.s)}</span><button data-open="${w.id}"><h3>${esc(w.n)}</h3><p>${esc(w.a)} · ${esc(w.s)}</p><div class="tags">${w.wash?'<span class="tag">세족장</span>':''}<span class="tag${w.gov?' hot':''}">${w.gov?'지자체 공식':'출처 '+esc(w.src[0].t)}</span>${sc?`<span class="sc">${dot(sc)}맨발 ${sc.label}${why1(sc)}</span>`:''}</div></button>${heart(w.id)}</div>`};
 const evDate=e=>e.start?parse(e.start):addD(today,e.o);
 const eItem=e=>{const d=evDate(e),multi=e.end&&e.end!==e.start;return `<div class="item ke"><span class="ico" style="display:grid;line-height:1.1"><span style="font-size:13px">${d.getMonth()+1}월</span>${d.getDate()}</span><button data-open="${e.id}"><h3>${esc(e.n)}</h3><p>${multi?`~ ${esc(e.end.slice(5).replace('-','/'))} · `:''}${e.tm?esc(e.tm)+' · ':''}${esc(e.place)}</p><div class="tags">${e.k?`<span class="tag">${esc(e.k)}</span>`:''}${ARCH[e.key]&&pastOf(e)?'<span class="tag hot">작년 기록 있음</span>':''}${e.kid?'<span class="tag">아이와 함께</span>':''}</div></button>${heart(e.id)}</div>`};
 const dayStrip=kind=>{const sd=addD(today,S.day);return `<p class="ym">${sd.getFullYear()}년 ${sd.getMonth()+1}월 ${sd.getDate()}일 ${WD[sd.getDay()]}요일</p><div class="days" role="group" aria-label="날짜 선택">${[...Array(10)].map((_,i)=>{const d=addD(today,i),w=wxOn(S.region,d),sc=weatherScore(w,kind);return `<button data-day="${i}" aria-pressed="${S.day===i}" class="${d.getDay()===0?'sun':''}" aria-label="${md(d)}${sc?' 날씨 '+sc.label:''}">${i===0||d.getDate()===1?`<em>${d.getDate()===1&&d.getMonth()===0?d.getFullYear()+'.':''}${d.getMonth()+1}월</em>`:''}<span>${i===0?'오늘':i===1?'내일':WD[d.getDay()]}</span><b>${d.getDate()}</b>${w?skyIco(w.sky):''}</button>`}).join('')}</div>`};
@@ -289,17 +302,28 @@ const marketsOn=d=>MARKETS.filter(m=>inR(m)&&opens(m,d));
 const walkArt=(w,i)=>{const c={황토:'#c8743f',흙길:'#a87a4f',모래:'#e8cf98',갯벌:'#7d6a58',숲길:'#7a5a3a',실내:'#c8743f'}[w.s]||'#c8743f';const sea=!!w.sea||w.s==='모래';return `<svg viewBox="0 0 280 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sk${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sea?'#9fd3e6':'#cfe6c4'}"/><stop offset="1" stop-color="${sea?'#d9eef4':'#eef5e2'}"/></linearGradient></defs><rect width="280" height="96" fill="url(#sk${i})"/>${sea?'<path d="M0 50q70-10 140 0t140 0v46H0z" fill="#5fb3cf"/>':'<path d="M0 60q40-30 80-10t90-15 110 5v56H0z" fill="#3f7d58"/><path d="M0 70q60-20 120-5t160-8v39H0z" fill="#2f6b4f"/>'}<path d="M110 96q20-30 35-50t25-20q-5 30 5 70z" fill="${c}"/><g fill="#fff8"><ellipse cx="146" cy="78" rx="4" ry="6"/><ellipse cx="156" cy="62" rx="3" ry="5"/><ellipse cx="150" cy="48" rx="2.5" ry="4"/></g></svg>`};
 const pastOf=e=>{const y=+(e.start||key(today)).slice(0,4),a=ARCH[e.key];if(!a)return null;for(let k=y-1;k>=y-3;k--)if(a[k])return {y:k,...a[k]};return null};
 
+let TIDES=null;
+const ampm=t=>{const [h,m]=t.split(':').map(Number);return `${h<12?'오전':'오후'} ${h%12||12}시${m?' '+m+'분':''}`};
+const STATION_OF={서울:'DT_0001',인천:'DT_0001',경기:'DT_0001',충남:'DT_0025',대전:'DT_0025',세종:'DT_0025',충북:'DT_0025',전북:'DT_0018','전남·광주':'DT_0018',부산:'DT_0005',경남:'DT_0005',제주:'DT_0005',강원:'DT_0012',경북:'DT_0091',대구:'DT_0091',울산:'DT_0091'};
+const COAST_ST={W:'DT_0001',S:'DT_0005',E:'DT_0012'};
+S.tday=null;
+function tideTimes(code,d){
+ const st=TIDES?.stations?.[code],list=st?.days?.[key(d)];if(!list)return '';
+ return `<div class="tt"><b>${md(d)} ${esc(st.name)} 기준</b>${list.map(x=>`<span class="${x.hi?'hw':'lw'}">${x.hi?'만조':'간조'} ${ampm(x.t)}<small>${x.h}cm</small></span>`).join('')}</div>`;
+}
 const COAST={W:'서해 (7물때식)',S:'남해 (8물때식)',E:'동해 (8물때식)'};
 S.coast='W';
-function tidePanel(coast,title){
- const t0=addD(today,S.day),m=mulddae(t0,coast);if(!m)return '';
+function tidePanel(coast,title,code){
+ const t0=S.tday?parse(S.tday):addD(today,S.day),m=mulddae(t0,coast);if(!m)return '';
+ code=code||(S.region!=='all'&&STATION_OF[S.region])||COAST_ST[coast];
  const first=new Date(t0.getFullYear(),t0.getMonth(),1),days=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate();
- const cells=[...Array(first.getDay())].map(()=>'<div></div>').join('')+[...Array(days)].map((_,i)=>{const d=new Date(t0.getFullYear(),t0.getMonth(),i+1),x=mulddae(d,coast);return `<div class="c${key(d)===key(t0)?' t':''}${x.amp>0.75?' hi':''}" style="--a:${x.amp.toFixed(2)}"><b>${i+1}</b>${x.name}</div>`}).join('');
+ const cells=[...Array(first.getDay())].map(()=>'<div></div>').join('')+[...Array(days)].map((_,i)=>{const d=new Date(t0.getFullYear(),t0.getMonth(),i+1),x=mulddae(d,coast);return `<button class="c${key(d)===key(t0)?' t':''}${x.amp>0.75?' hi':''}" data-tday="${key(d)}" style="--a:${x.amp.toFixed(2)}" aria-label="${i+1}일 ${x.name}"><b>${i+1}</b>${x.name}</button>`}).join('');
  return `<section class="tide"><h3>${title||'물때'}</h3>
  <div class="now"><b>${m.name}</b><span>${md(t0)} · 음력 ${esc(m.lunar.month)}월 ${m.lunar.day}일 · ${COAST[coast]}</span></div>
  <p class="note" style="margin:0 0 10px">${m.sari?'사리 무렵이라 물이 많이 빠지고 많이 들어와요. 갯벌이 넓게 드러나지만 물이 빨리 차니 시간을 꼭 확인하세요.':m.jogeum?'조금 무렵이라 물 높이 차이가 작아요. 갯벌이 조금만 드러나요.':'물 높이 차이가 중간 정도예요.'}${coast==='E'?' 동해는 원래 조수 차가 작아 물때 영향이 적어요.':''}</p>
+ ${tideTimes(code,t0)}
  <div class="tgrid">${WD.map(w=>`<span class="wd">${w}</span>`).join('')}${cells}</div>
- <p class="note">${t0.getFullYear()}년 ${t0.getMonth()+1}월 물때표 · 진할수록 사리(물 차이 큼). 음력으로 계산한 값이라 정확한 간조·만조 시각은 국립해양조사원 예보로 확인하세요.</p></section>`;
+ <p class="note">${t0.getFullYear()}년 ${t0.getMonth()+1}월 물때표 · 날짜를 누르면 그날 간조·만조 시각이 나와요. 진할수록 사리(물 차이 큼). ${TIDES?'시각은 국립해양조사원 조석예보(35일치).':''} 갯벌은 간조 전후 1~2시간에 걷고, 만조 2시간 전에는 나오세요.</p></section>`;
 }
 function home(){
  const d=addD(today,S.day),ms=marketsOn(d),w=wxOn(S.region,d);
@@ -312,7 +336,7 @@ function home(){
  ${dayStrip('out')}
  <div class="list">${ms.length?ms.slice(0,6).map(mItem).join('')+(ms.length>6?`<button class="more" data-go="market">${ms.length-6}곳 더 보기</button>`:''):`<p class="empty">이 날은 장이 서지 않아요. 다른 날짜를 골라 보세요.</p>`}</div>
  <h2>걸어볼 만한 맨발길<button data-go="walk">전체보기</button></h2>
- <div class="row">${ws.map((x,i)=>{const sc=weatherScore(wxOn(x.r,d),'walk');return `<button class="walkcard" data-open="${x.id}">${walkArt(x,i)}<div><h3>${esc(x.n)}</h3><p>${esc(x.s)}${x.km?' · '+kmTxt(x):''}${x.wash?' · 세족장':''}</p>${sc?`<div class="scores"><span class="sc">${dot(sc)}맨발 ${sc.label}</span></div>`:''}</div></button>`}).join('')||'<p class="empty" style="flex:1">이 지역 맨발길을 모으는 중이에요.</p>'}</div>
+ <div class="row">${ws.map((x,i)=>{const sc=weatherScore(wxOn(x.r,d),'walk');return `<button class="walkcard" data-open="${x.id}">${walkArt(x,i)}<div><h3>${esc(x.n)}</h3><p>${esc(x.s)}${x.km?' · '+kmTxt(x):''}${x.wash?' · 세족장':''}</p>${sc?`<div class="scores"><span class="sc">${dot(sc)}맨발 ${sc.label}${why1(sc)}</span></div>`:''}</div></button>`}).join('')||'<p class="empty" style="flex:1">이 지역 맨발길을 모으는 중이에요.</p>'}</div>
  <h2>다가오는 축제·공연<button data-go="event">전체보기</button></h2>
  <div class="list">${ev.map(eItem).join('')||'<p class="empty">이 지역 행사를 모으는 중이에요.</p>'}</div>
  <p class="note">${SRC?`장날: ${esc(SRC.source)} (${esc(SRC.updated)} 기준). `:''}${FEST?`축제: ${esc(FEST.source)}. `:'축제·공연은 예시예요. '}방문 전 시장·기관에 꼭 확인하세요.</p>`;
@@ -336,7 +360,7 @@ function walk(){
  return `<h2>맨발걷기 길</h2>${dayStrip('walk')}<div class="chips" style="--k:var(--soil)">${F.map(([v,l])=>`<button data-walkf="${v}" aria-pressed="${S.walkF===v}">${l}</button>`).join('')}</div>
  ${S.walkF==='sea'?`<div class="coast" role="group" aria-label="바다 선택">${Object.entries(COAST).map(([k,l])=>`<button data-coast="${k}" aria-pressed="${S.coast===k}">${l.split(' ')[0]}</button>`).join('')}</div>${tidePanel(S.coast,'이달의 물때')}`:''}
  <div class="list">${ws.map(wItem).join('')||'<p class="empty">조건에 맞는 길이 없어요.</p>'}</div>
- <p class="note">구청·시청 발표와 지역 언론 기사로 확인한 ${WALKS.length}곳이에요. 갯벌은 밀물이 빠르니 물때를 꼭 확인하세요. 길마다 출처를 달았고, 사진은 출처 원문에서 볼 수 있어요. 기사 시점 이후 바뀌었을 수 있어요.</p>`;
+ <p class="note">지자체 공공데이터와 구청·시청 발표, 지역 언론 기사로 확인한 ${WALKS.length}곳이에요. 갯벌은 밀물이 빠르니 물때를 꼭 확인하세요. 길마다 출처를 달았고, 사진은 출처 원문에서 볼 수 있어요. 기사 시점 이후 바뀌었을 수 있어요.</p>`;
 }
 function upcoming(){
  const t=key(today);
@@ -373,8 +397,8 @@ function openSheet(id){
   <div class="facts"><div><b>${kmTxt(x)||'-'}</b><span>길이</span></div><div><b>${x.wash?'있음':'확인 필요'}</b><span>세족장</span></div><div><b>${esc(x.s)}</b><span>바닥</span></div></div>
   <p style="margin:0">${esc(x.info)}</p>
   ${x.s==='실내'?'':wxBlock(x.r,d,'walk','맨발걷기')}
-  ${x.sea?tidePanel(x.sea,'물때'):''}
-  <h4>출처 · 사진 보기</h4><div class="src">${x.src.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b><span>원문 기사에서 사진과 자세한 내용을 볼 수 있어요</span></a>`).join('')}</div>
+  ${x.sea?tidePanel(x.sea,'물때',x.tide):''}
+  <h4>${x.gov?'출처':'출처 · 사진 보기'}</h4><div class="src">${x.src.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.t)}${x.gov?' 공공데이터':''}</b><span>${x.gov?'공공데이터포털에서 원본 자료를 볼 수 있어요':'원문 기사에서 사진과 자세한 내용을 볼 수 있어요'}</span></a>`).join('')}</div>${x.tel?`<p class="note">문의 ${esc(x.tel)}</p>`:''}
   ${mapLinks(x)}`}
  else{const ed=evDate(x),p=pastOf(x);h=`<span class="kind" style="color:var(--plum)">${x.k?esc(x.k):'축제'}${x.org?' · '+esc(x.org):''}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.place)}</p>
   <div class="facts"><div><b>${ed.getMonth()+1}/${ed.getDate()}</b><span>${x.end&&x.end!==x.start?'~ '+esc(x.end.slice(5).replace('-','/')):WD[ed.getDay()]+'요일'}</span></div><div><b>${x.tm?esc(x.tm):'-'}</b><span>시간</span></div><div><b>${esc(x.r)}</b><span>지역</span></div></div>
@@ -384,7 +408,8 @@ function openSheet(id){
   ${x.indoor?'':wxBlock(x.r,ed>=today?ed:today,'out','야외 축제')}
   ${x.url?`<p style="margin:12px 0 0"><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--plum);font-weight:700">공식 홈페이지</a></p>`:''}
   ${x.place?mapLinks({n:x.place,a:x.a,lat:x.lat,lng:x.lng}):''}`}
- $('#sheetBody').innerHTML=`<div class="grab"></div>${h}<div class="acts"><button data-heart="${id}" class="${S.saved.has(id)?'':'pri'}">${S.saved.has(id)?'찜 해제':'찜하기'}</button><button data-copy="${id}">정보 복사</button></div>`;
+ $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div>${h}<div class="acts"><button data-heart="${id}" class="${S.saved.has(id)?'':'pri'}">${S.saved.has(id)?'찜 해제':'찜하기'}</button><button data-copy="${id}">정보 복사</button></div>`;
+ $('#sheetBody').dataset.id=id;
  if(!$('#sheet').open)$('#sheet').showModal();
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)}
@@ -392,10 +417,12 @@ document.addEventListener('click',ev=>{
  const t=ev.target.closest('button,dialog');if(!t)return;
  if(t.id==='sheet'){t.close();return}
  const ds=t.dataset;
- if(ds.day){S.day=+ds.day;render()}
+ if(ds.day){S.day=+ds.day;S.tday=null;render()}
  else if(ds.walkf){S.walkF=ds.walkf;render()}
  else if(ds.evf){S.evF=ds.evf;render()}
  else if(ds.coast){S.coast=ds.coast;render()}
+ else if(ds.tday){S.tday=ds.tday;const op=$('#sheet').open&&$('#sheetBody').dataset.id;render();if(op)openSheet(op)}
+ else if(ds.day!==undefined){}
  else if(ds.go){location.hash=ds.go}
  else if(ds.heart){const id=ds.heart;S.saved.has(id)?S.saved.delete(id):S.saved.add(id);store.set('saved',[...S.saved]);toast(S.saved.has(id)?'찜했어요':'찜을 해제했어요');render();if($('#sheet').open)openSheet(id)}
  else if(ds.open){openSheet(ds.open)}
@@ -414,7 +441,9 @@ render();
 
 // ── 데이터 불러오기 ──
 const get=p=>fetch(p).then(r=>r.ok?r.json():null).catch(()=>null);
-const [mk,wx,fe,ar]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json'].map(get));
+const [mk,wx,fe,ar,td,wp]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json'].map(get));
+if(td?.stations)TIDES=td;
+if(wp?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));for(const w of wp.walks)if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w);norm(WALKS)}
 if(mk?.markets?.length){
  const hand=new Map();MARKETS.forEach(m=>{hand.set(m.n,m);if(m.al)hand.set(m.al,m)});const used=new Set();
  const data=mk.markets.map(m=>{const h=hand.get(m.n);if(h){used.add(h.id);return {...m,n:h.n,al:h.al||m.n,id:h.id,t:h.t}}return {...m,id:'mx'+hash(m.n+m.a)}});
