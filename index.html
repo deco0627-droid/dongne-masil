@@ -89,6 +89,7 @@ h2 button{margin-left:auto;font:14px "Noto Sans KR";background:none;border:0;col
 .wx{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;background:#fff2;border-radius:16px;padding:10px 12px;margin-top:12px}
 .wx svg{width:44px;height:44px;grid-row:span 2}
 .wx b{font-size:18px}.wx span{font-size:14px}
+.wx .scores,.wx .what{grid-column:1/-1;margin-top:8px}
 .scores{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .sc{font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--bg);color:var(--ink)}
 .hero .sc{background:#fff;color:#2a211b}
@@ -149,6 +150,10 @@ h2 button{margin-left:auto;font:14px "Noto Sans KR";background:none;border:0;col
 .lm-frame:nth-child(2){animation-delay:-3s}
 .lm-frame:nth-child(3){animation-delay:-6s}
 @keyframes lmFade{0%{opacity:1}27%{opacity:1}33%{opacity:0}100%{opacity:0}}
+.fwait{display:flex;justify-content:center;margin-top:8px}
+.fwait[hidden]{display:none}
+.fwait svg{width:40px;height:60px;animation:fwaitBounce .9s ease-in-out infinite}
+@keyframes fwaitBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;z-index:6;background:var(--app);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
 nav a{display:grid;place-items:center;gap:2px;padding:8px 0 10px;text-decoration:none;color:var(--sub);font-size:13px;min-height:56px}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -232,7 +237,7 @@ h4 small{font-weight:400;color:var(--sub)}
 .msg{min-height:1.4em;margin:6px 0 0;font-weight:700;color:var(--gam)}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--app);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.lm-frame{animation:none!important;opacity:0}.lm-frame:first-child{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.lm-frame{animation:none!important;opacity:0}.lm-frame:first-child{opacity:1}.fwait svg{animation:none!important}}
 </style>
 </head>
 <body>
@@ -706,6 +711,7 @@ function evalBlock(x){
 const formTail=back=>`<label for="f-photo">사진 (최대 3장)</label><input id="f-photo" type="file" accept="image/*" multiple>
  <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
  <p class="note">욕설·비방·광고는 올라가지 않아요. 신고가 쌓이면 숨겨져요. 글쓴이가 접속한 나라(국기)가 함께 보여요. VPN 등 우회 접속이 의심되면 표시돼요. IP 주소는 저장하지 않아요. <a href="privacy.html">개인정보 처리방침</a></p>
+ <div class="fwait" id="fwait" hidden><svg viewBox="0 0 100 150" aria-hidden="true"><rect x="39" y="70" width="9" height="27" rx="4" fill="#2A2A2A" transform="rotate(24 43.5 70)"/><ellipse cx="29" cy="96" rx="5" ry="3" fill="#2A2A2A" transform="rotate(24 29 96)"/><rect x="52" y="70" width="9" height="29" rx="4" fill="#2A2A2A" transform="rotate(-14 56.5 70)"/><ellipse cx="65" cy="99" rx="5" ry="3" fill="#2A2A2A" transform="rotate(-14 65 99)"/><rect x="60" y="48" width="8" height="22" rx="4" fill="#e5582e" transform="rotate(-24 64 48)"/><rect x="37" y="44" width="26" height="30" rx="11" fill="#e5582e"/><rect x="32" y="48" width="8" height="22" rx="4" fill="#e5582e" transform="rotate(26 36 48)"/><circle cx="50" cy="27" r="18" fill="#F8F1E4"/><path d="M33 23 Q32 10 50 9 Q68 8 69 22 Q70 25 67 24 Q66 18 62 16 Q64 20 61 23 Q57 14 50 14 Q39 14 36 24 Q34 25 33 23Z" fill="#2A2A2A"/><circle cx="50" cy="28" r="16.5" fill="none" stroke="#2A2A2A" stroke-width="1.6"/><rect x="38" y="24" width="9" height="7.5" rx="1.8" fill="none" stroke="#2A2A2A" stroke-width="1.6"/><rect x="53" y="24" width="9" height="7.5" rx="1.8" fill="none" stroke="#2A2A2A" stroke-width="1.6"/><line x1="47" y1="27.5" x2="53" y2="27.5" stroke="#2A2A2A" stroke-width="1.6"/><circle cx="42.5" cy="27.5" r="1.4" fill="#2A2A2A"/><circle cx="57.5" cy="27.5" r="1.4" fill="#2A2A2A"/><path d="M44 36 Q50 40 56 36" fill="none" stroke="#2A2A2A" stroke-width="1.6" stroke-linecap="round"/></svg></div>
  <p class="msg" id="f-msg" role="status"></p>
  <div class="acts"><button type="button" ${back}>취소</button><button class="pri" type="submit" id="f-go">올리기</button></div></form>`;
 function openWrite(id){
@@ -748,31 +754,31 @@ function openPlace(kind){
 }
 const walk2=f=>f.id[0]==='w'?f.cond:[f.pk&&'주차 '+f.pk,f.fd&&'먹거리 '+f.fd].filter(Boolean).join('·');
 async function submitForm(form){
- const msg=t=>{$('#f-msg').textContent=t};const name=$('#f-name').value.trim();
+ const msg=t=>{$('#f-msg').textContent=t};const fail=t=>{$('#f-go').disabled=false;$('#fwait').hidden=true;return msg(t)};const name=$('#f-name').value.trim();
  if(!name)return msg('닉네임을 적어 주세요.');
  const texts=[name,...[...form.querySelectorAll('input:not([type=file]):not([type=url]),textarea')].map(e=>e.value)].join(' ');
  if(badWord(texts))return msg('욕설이나 비방 표현은 올릴 수 없어요.');
- const files=[...$('#f-photo').files].slice(0,3);$('#f-go').disabled=true;msg(files.length?'사진 줄이는 중…':'올리는 중…');
+ const files=[...$('#f-photo').files].slice(0,3);$('#f-go').disabled=true;$('#fwait').hidden=false;msg(files.length?'사진 줄이는 중…':'올리는 중…');
  try{
   const photos=[];for(const f of files)photos.push(await shrink(f));msg('올리는 중…');
   const base={name,country:await country(),tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})(),lang:navigator.language||'',photos,website:form.website.value};store.set('nick',name);
   let r;
-  if(form.id==='xf'){const text=$('#f-text').value.trim();if(!text&&!photos.length){$('#f-go').disabled=false;return msg('사진이나 바른 내용을 넣어 주세요.')}
+  if(form.id==='xf'){const text=$('#f-text').value.trim();if(!text&&!photos.length)return fail('사진이나 바른 내용을 넣어 주세요.')
    const x=find(S.form.id);r=await api({action:'fix',...base,target:S.form.id,targetName:x.n,field:S.form.field||'기타',text})}
-  else if(form.id==='rf'){const text=$('#f-text').value.trim();if(/https?:\/\/|www\./i.test(text)){$('#f-go').disabled=false;return msg('후기에는 링크를 넣을 수 없어요.')}
-   if(!text&&!photos.length){$('#f-go').disabled=false;return msg('내용이나 사진을 넣어 주세요.')}
+  else if(form.id==='rf'){const text=$('#f-text').value.trim();if(/https?:\/\/|www\./i.test(text))return fail('후기에는 링크를 넣을 수 없어요.')
+   if(!text&&!photos.length)return fail('내용이나 사진을 넣어 주세요.')
    const x=find(S.form.id);r=await api({action:'review',...base,target:S.form.id,targetName:x.n,rating:S.form.rating,cond:walk2(S.form),text,public:form.pub.value==='1'})}
-  else if(form.id==='df'){const text=$('#f-text').value.trim(),pw=$('#f-pw').value;if(/https?:\/\/|www\./i.test(text)){$('#f-go').disabled=false;return msg('글에는 링크를 넣을 수 없어요.')}
-   if(!text&&!photos.length){$('#f-go').disabled=false;return msg('내용이나 사진을 넣어 주세요.')}
-   if(pw.length<4){$('#f-go').disabled=false;return msg('비밀번호는 4자리 이상으로 적어 주세요.')}
+  else if(form.id==='df'){const text=$('#f-text').value.trim(),pw=$('#f-pw').value;if(/https?:\/\/|www\./i.test(text))return fail('글에는 링크를 넣을 수 없어요.')
+   if(!text&&!photos.length)return fail('내용이나 사진을 넣어 주세요.')
+   if(pw.length<4)return fail('비밀번호는 4자리 이상으로 적어 주세요.')
    const x=find(S.form.id);r=await api({action:'discuss',...base,target:S.form.id,targetName:x.n,text,pw})}
-  else{const k=S.form.kind,n=$('#p-n').value.trim(),a=$('#p-a').value.trim();if(!n||!a){$('#f-go').disabled=false;return msg('이름과 위치를 적어 주세요.')}
-   const detail={info:$('#p-info').value.trim()};if(k==='market')detail.days=$('#p-days').value;if(k==='festival'){detail.start=$('#p-start').value;detail.end=$('#p-end').value;if(!detail.start){$('#f-go').disabled=false;return msg('시작일을 골라 주세요.')}}if(k==='walk'){detail.soil=$('#p-soil').value;detail.wash=$('#p-wash').checked}
+  else{const k=S.form.kind,n=$('#p-n').value.trim(),a=$('#p-a').value.trim();if(!n||!a)return fail('이름과 위치를 적어 주세요.')
+   const detail={info:$('#p-info').value.trim()};if(k==='market')detail.days=$('#p-days').value;if(k==='festival'){detail.start=$('#p-start').value;detail.end=$('#p-end').value;if(!detail.start)return fail('시작일을 골라 주세요.')}if(k==='walk'){detail.soil=$('#p-soil').value;detail.wash=$('#p-wash').checked}
    r=await api({action:'place',...base,kind:k,n,a,detail,src:$('#p-src').value.trim()})}
-  if(!r.ok){$('#f-go').disabled=false;return msg(r.msg||'올리지 못했어요.')}
-  toast(r.msg||'올렸어요');await loadComm();
+  if(!r.ok)return fail(r.msg||'올리지 못했어요.');
+  $('#fwait').hidden=true;toast(r.msg||'올렸어요');await loadComm();
   if(form.id==='rf'||form.id==='xf'||form.id==='df')openSheet(S.form.id);else $('#sheet').close();
- }catch(e){$('#f-go').disabled=false;msg('올리지 못했어요. 잠시 후 다시 해 주세요.')}
+ }catch(e){fail('올리지 못했어요. 잠시 후 다시 해 주세요.')}
 }
 {let sx=0,sy=0;const d=document.getElementById('rvd');
  d.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
