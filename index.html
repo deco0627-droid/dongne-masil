@@ -579,9 +579,10 @@ function loadFCM(){if(!fcmReady())return Promise.reject();if(fcmP)return fcmP;fc
  const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
  const messaging=msg.getMessaging(app);
  msg.onMessage(messaging,payload=>{ // 탭이 열려 있을 때는 서비스 워커가 아니라 여기로 와요
-  if(Notification.permission!=='granted')return;
   const n=payload.notification||{};
-  reg.showNotification(n.title||'동네마실',{body:n.body||'',icon:'./assets/logo-512.png'});
+  toast('🔔 '+(n.title||'동네마실')+(n.body?': '+n.body:'')); // 진단용: 시스템 알림이 안 떠도 이 토스트는 꼭 보여야 함
+  if(Notification.permission!=='granted')return;
+  try{reg.showNotification(n.title||'동네마실',{body:n.body||'',icon:'./assets/logo-512.png'})}catch(e){}
  });
  return {messaging,getToken:msg.getToken,deleteToken:msg.deleteToken,reg};
 })();return fcmP}
