@@ -23,6 +23,7 @@
  *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
  *  - 토론방: 장날·맨발길·축제 각 항목에 달리는 자유 글. '토론' 탭. 후기와 같은 신고·숨김 규칙을 그대로 씁니다. 글이 올라가면 notifySubs 가
  *    해당 항목을 구독한 기기에만 Firebase Cloud Messaging(FCM)으로 실제 브라우저 푸시를 보냅니다. 구독 정보는 '구독' 탭(항목별 FCM 토큰).
+ *  - 토론방 글은 쓸 때 넣은 비밀번호(해시만 저장)로 나중에 본인이 수정·삭제할 수 있어요. 무차별 대입 방지로 기기·글당 10분에 8번까지만 시도 가능.
  *  - 푸시 발송용 비밀 값은 스크립트 속성에만 둡니다(절대 코드/시트에 적지 않기): FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY
  *    (Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성 으로 받은 JSON의 project_id/client_email/private_key 값).
  */
@@ -31,7 +32,7 @@ const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
 const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client', 'tz', 'vpn'];
-const DISCUSS_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'text', 'photos', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
+const DISCUSS_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'text', 'photos', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn', 'pwh'];
 const MEMBER_COLS = ['uid', 'ts', 'saved', 'sessions', 'last'];
 const SUB_COLS = ['id', 'ts', 'target', 'token'];
 const SHEET = { review: '후기', place: '제보', fix: '정보수정', discuss: '토론' };
@@ -93,6 +94,8 @@ function doPost(e) {
     if (['login', 'me', 'saveFav', 'logout', 'leave'].includes(b.action)) return json(member(b));
     if (b.action === 'subscribe') return json(subscribe(b));
     if (b.action === 'unsubscribe') return json(unsubscribe(b));
+    if (b.action === 'editDiscuss') return json(editDiscuss(b));
+    if (b.action === 'deleteDiscuss') return json(deleteDiscuss(b));
     const client = clip(b.client, 40);
     const cache = CacheService.getScriptCache();
     if (client && cache.get('rate:' + client)) return json({ ok: false, msg: '잠시 후에 다시 올려 주세요.' });
@@ -177,17 +180,55 @@ function addFix(b) {
 }
 
 function addDiscuss(b) {
-  const name = clip(b.name, 20), text = clip(b.text, 800), target = clip(b.target, 60);
+  const name = clip(b.name, 20), text = clip(b.text, 800), target = clip(b.target, 60), pw = clip(b.pw, 20);
   if (!name || !target) return { ok: false, msg: '닉네임을 적어 주세요.' };
+  if (pw.length < 4) return { ok: false, msg: '비밀번호는 4자리 이상으로 적어 주세요.' };
   if (!text && !(b.photos || []).length) return { ok: false, msg: '내용이나 사진을 넣어 주세요.' };
   const bad = check(name + ' ' + text); if (bad) return { ok: false, msg: bad };
   if (/https?:\/\/|www\./i.test(text)) return { ok: false, msg: '글에는 링크를 넣을 수 없어요.' };
   const photos = savePhotos(b.photos);
   const id = Utilities.getUuid().slice(0, 8);
   append('토론', DISCUSS_COLS, { id, ts: new Date().toISOString(), target, targetName: clip(b.targetName, 80), name, country: clip(b.country, 2).toUpperCase(),
-    text, photos: photos.join(' '), reports: 0, hidden: false, client: clip(b.client, 40), ...net(b) });
+    text, photos: photos.join(' '), reports: 0, hidden: false, client: clip(b.client, 40), pwh: sha(pw), ...net(b) });
   notifySubs(target, clip(b.targetName, 80));
   return { ok: true, id, msg: '올렸어요.' };
+}
+// 비밀번호 무차별 대입 방지: 같은 기기·글에 10분에 8번 넘게 시도하면 잠깐 막음
+function pwBlocked(client, id) {
+  const cache = CacheService.getScriptCache(), key = 'pwtry:' + clip(client, 40) + ':' + clip(id, 20);
+  const n = +cache.get(key) || 0;
+  if (n >= 8) return true;
+  cache.put(key, String(n + 1), 600);
+  return false;
+}
+function editDiscuss(b) {
+  if (pwBlocked(b.client, b.id)) return { ok: false, msg: '잠시 후 다시 시도해 주세요.' };
+  const text = clip(b.text, 800);
+  if (!text) return { ok: false, msg: '내용을 적어 주세요.' };
+  const bad = check(text); if (bad) return { ok: false, msg: bad };
+  if (/https?:\/\/|www\./i.test(text)) return { ok: false, msg: '글에는 링크를 넣을 수 없어요.' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('토론'); if (!sh) return { ok: false, msg: '찾을 수 없어요.' };
+  const data = sh.getDataRange().getValues(), head = data[0], idc = head.indexOf('id'), pwc = head.indexOf('pwh'), tc = head.indexOf('text');
+  for (let i = 1; i < data.length; i++) if (String(data[i][idc]) === String(b.id)) {
+    if (!b.pw || sha(String(b.pw)) !== data[i][pwc]) return { ok: false, msg: '비밀번호가 맞지 않아요.' };
+    sh.getRange(i + 1, tc + 1).setValue(text);
+    CacheService.getScriptCache().remove('list');
+    return { ok: true };
+  }
+  return { ok: false, msg: '찾을 수 없어요.' };
+}
+function deleteDiscuss(b) {
+  if (pwBlocked(b.client, b.id)) return { ok: false, msg: '잠시 후 다시 시도해 주세요.' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('토론'); if (!sh) return { ok: false, msg: '찾을 수 없어요.' };
+  const data = sh.getDataRange().getValues(), head = data[0], idc = head.indexOf('id'), pwc = head.indexOf('pwh'), pc = head.indexOf('photos');
+  for (let i = 1; i < data.length; i++) if (String(data[i][idc]) === String(b.id)) {
+    if (!b.pw || sha(String(b.pw)) !== data[i][pwc]) return { ok: false, msg: '비밀번호가 맞지 않아요.' };
+    if (pc >= 0) String(data[i][pc] || '').split(' ').forEach(u => { const m = u.match(/id=([\w-]+)/); if (m) try { DriveApp.getFileById(m[1]).setTrashed(true); } catch (e) {} });
+    sh.deleteRow(i + 1);
+    CacheService.getScriptCache().remove('list');
+    return { ok: true };
+  }
+  return { ok: false, msg: '찾을 수 없어요.' };
 }
 
 function addPlace(b) {
