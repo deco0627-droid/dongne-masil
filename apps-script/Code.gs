@@ -21,8 +21,10 @@
  *  - 구글 로그인: 구글 계정 고유번호(sub)를 SALT 와 섞어 SHA-256 으로 바꾼 값(uid)만 '회원' 탭에 저장. 이메일·이름·사진은 저장하지 않음.
  *    구글 OAuth 클라이언트 ID 는 사이트 data/config.json 의 googleClientId 에서 읽음.
  *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
- *  - 토론방: 장날·맨발길·축제 각 항목에 달리는 자유 글. '토론' 탭. 후기와 같은 신고·숨김 규칙을 그대로 씁니다. 글이 올라가면 notifySubs 를 부르는데,
- *    지금은 빈 함수(아직 푸시 알림 미구현)입니다. 2단계에서 Firebase Cloud Messaging 으로 채울 예정.
+ *  - 토론방: 장날·맨발길·축제 각 항목에 달리는 자유 글. '토론' 탭. 후기와 같은 신고·숨김 규칙을 그대로 씁니다. 글이 올라가면 notifySubs 가
+ *    해당 항목을 구독한 기기에만 Firebase Cloud Messaging(FCM)으로 실제 브라우저 푸시를 보냅니다. 구독 정보는 '구독' 탭(항목별 FCM 토큰).
+ *  - 푸시 발송용 비밀 값은 스크립트 속성에만 둡니다(절대 코드/시트에 적지 않기): FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY
+ *    (Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성 으로 받은 JSON의 project_id/client_email/private_key 값).
  */
 
 const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
@@ -31,12 +33,13 @@ const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'na
 const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client', 'tz', 'vpn'];
 const DISCUSS_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'text', 'photos', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const MEMBER_COLS = ['uid', 'ts', 'saved', 'sessions', 'last'];
+const SUB_COLS = ['id', 'ts', 'target', 'token'];
 const SHEET = { review: '후기', place: '제보', fix: '정보수정', discuss: '토론' };
 const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
 
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['토론', DISCUSS_COLS], ['회원', MEMBER_COLS]].forEach(([name, cols]) => {
+  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['토론', DISCUSS_COLS], ['회원', MEMBER_COLS], ['구독', SUB_COLS]].forEach(([name, cols]) => {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }
     else { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; cols.forEach(c => { if (!head.includes(c)) sh.getRange(1, sh.getLastColumn() + 1).setValue(c); }); }
@@ -88,6 +91,8 @@ function doPost(e) {
     if (b.action === 'report') return report(b);
     if (b.action === 'moderate') return moderate(b);
     if (['login', 'me', 'saveFav', 'logout', 'leave'].includes(b.action)) return json(member(b));
+    if (b.action === 'subscribe') return json(subscribe(b));
+    if (b.action === 'unsubscribe') return json(unsubscribe(b));
     const client = clip(b.client, 40);
     const cache = CacheService.getScriptCache();
     if (client && cache.get('rate:' + client)) return json({ ok: false, msg: '잠시 후에 다시 올려 주세요.' });
@@ -200,8 +205,66 @@ function addPlace(b) {
   return { ok: true, id, status, msg: status === '공공데이터 일치' ? '공공데이터와 일치해서 바로 올렸어요.' : '올렸어요. 확인 전까지 주민 제보로 표시돼요.' };
 }
 
-// 푸시 알림(2단계에서 구현): 지금은 아무것도 하지 않음
-function notifySubs(target, targetName) {}
+// ── 푸시 알림 (Firebase Cloud Messaging) ──
+function subscribe(b) {
+  const target = clip(b.target, 60), token = clip(b.token, 400);
+  if (!target || !token) return { ok: false, msg: '잘못된 요청' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('구독'); if (!sh) return { ok: false, msg: '서버 준비가 필요해요 (setup 실행).' };
+  const data = sh.getDataRange().getValues(), head = data[0], tc = head.indexOf('target'), kc = head.indexOf('token');
+  for (let i = 1; i < data.length; i++) if (data[i][tc] === target && data[i][kc] === token) return { ok: true };
+  append('구독', SUB_COLS, { id: Utilities.getUuid().slice(0, 8), ts: new Date().toISOString(), target, token });
+  return { ok: true };
+}
+function unsubscribe(b) {
+  const target = clip(b.target, 60), token = clip(b.token, 400);
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('구독'); if (!sh) return { ok: true };
+  const data = sh.getDataRange().getValues(), head = data[0], tc = head.indexOf('target'), kc = head.indexOf('token');
+  for (let i = data.length - 1; i >= 1; i--) if (data[i][kc] === token && (!target || data[i][tc] === target)) sh.deleteRow(i + 1);
+  return { ok: true };
+}
+function removeTokens(tokens) {
+  if (!tokens.length) return;
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('구독'); if (!sh) return;
+  const data = sh.getDataRange().getValues(), head = data[0], kc = head.indexOf('token');
+  for (let i = data.length - 1; i >= 1; i--) if (tokens.includes(data[i][kc])) sh.deleteRow(i + 1);
+}
+// 서비스 계정 JWT(RS256)로 OAuth 액세스 토큰을 얻음. 속성 세 개가 없으면 조용히 포기(글쓰기는 막지 않음).
+function fcmAccessToken() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('fcm_at'); if (hit) return hit;
+  const props = PropertiesService.getScriptProperties();
+  const email = props.getProperty('FCM_CLIENT_EMAIL'), rawKey = props.getProperty('FCM_PRIVATE_KEY');
+  if (!email || !rawKey) return '';
+  const key = rawKey.replace(/\\n/g, '\n');
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = o => Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, '');
+  const signInput = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
+    iss: email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const jwt = signInput + '.' + Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(signInput, key)).replace(/=+$/, '');
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', contentType: 'application/x-www-form-urlencoded',
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }, muteHttpExceptions: true });
+  const j = safeJson(res.getContentText());
+  if (!j.access_token) return '';
+  cache.put('fcm_at', j.access_token, 3300);
+  return j.access_token;
+}
+// 해당 항목(target)을 구독한 토큰에만 보낸다. 실패해도 글쓰기 자체는 성공으로 둔다.
+function notifySubs(target, targetName) {
+  try {
+    const props = PropertiesService.getScriptProperties(), projectId = props.getProperty('FCM_PROJECT_ID');
+    if (!projectId) return;
+    const tokens = rows('구독').filter(r => r.target === target).map(r => r.token).filter(Boolean);
+    if (!tokens.length) return;
+    const access = fcmAccessToken(); if (!access) return;
+    const bad = [];
+    tokens.forEach(token => {
+      const res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + projectId + '/messages:send', {
+        method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
+        payload: JSON.stringify({ message: { token, notification: { title: targetName || '동네마실', body: '토론방에 새 글이 올라왔어요' }, webpush: { fcm_options: { link: SITE } } } }) });
+      if (res.getResponseCode() >= 400 && /UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(res.getContentText())) bad.push(token);
+    });
+    if (bad.length) removeTokens(bad);
+  } catch (err) {}
+}
 
 function report(b) {
   const cache = CacheService.getScriptCache(), rk = 'rep:' + clip(b.client, 40) + ':' + b.id;

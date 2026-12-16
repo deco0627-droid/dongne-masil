@@ -368,7 +368,7 @@ const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
 const opens=(m,d)=>{const x=d.getDate();return x!==31&&m.d.includes(x%10===0?10:x%10)};
 const nextOpen=(m,n)=>{const r=[];for(let i=0;r.length<n&&i<60;i++){const d=addD(today,i);if(opens(m,d))r.push(d)}return r};
 const hash=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
-const S={q:'',region:store.get('region','all'),day:0,walkF:'all',evF:'all',saved:new Set(store.get('saved',[]))};
+const S={q:'',region:store.get('region','all'),day:0,walkF:'all',evF:'all',saved:new Set(store.get('saved',[])),subs:new Set(store.get('subs',[]))};
 let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={};
 S.sgg='all';
 if(!SIDO.includes(S.region))S.region='all';
@@ -546,6 +546,37 @@ function accountBox(){
  if(!gReady())return `<div class="acct"><b>찜은 이 기기에 저장돼요</b><span>브라우저 기록(사이트 데이터)을 지우거나 기기를 바꾸면 찜이 사라질 수 있어요.</span></div>`;
  if(SESSION)return `<div class="acct"><b>구글 계정으로 로그인했어요</b><span>찜 ${S.saved.size}개가 서버에 보관돼요. 기록을 지우거나 휴대폰을 바꿔도 다시 로그인하면 그대로 보여요.</span><div class="acts2"><button data-logout="1">로그아웃</button><button data-leave="1" class="danger">회원 탈퇴</button></div>${keep}</div>`;
  return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 <b>이 기기 브라우저에만</b> 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span>${keep}<label class="agree"><input type="checkbox" id="loginAgree"> 위 내용과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요</label><div id="gbtn" class="dim"></div></div>`}
+// ── 토론방 푸시 알림 (Firebase Cloud Messaging) ──
+const fcmReady=()=>!!(CFG.firebase&&CFG.vapidKey&&CFG.reviewApi);
+let fcmP=null;
+function loadFCM(){if(!fcmReady())return Promise.reject();if(fcmP)return fcmP;fcmP=(async()=>{
+ const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js');
+ const msg=await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging.js');
+ const app=initializeApp(CFG.firebase);
+ const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
+ return {messaging:msg.getMessaging(app),getToken:msg.getToken,deleteToken:msg.deleteToken,reg};
+})();return fcmP}
+async function toggleSub(id){
+ if(!('Notification' in window)||!navigator.serviceWorker){toast('이 브라우저는 알림을 지원하지 않아요');return}
+ if(S.subs.has(id)){
+  const token=store.get('fcmToken','');
+  if(token)await api({action:'unsubscribe',target:id,token}).catch(()=>{});
+  S.subs.delete(id);store.set('subs',[...S.subs]);toast('이 글 알림을 껐어요');
+  if($('#sheet').open)openSheet(id);return;
+ }
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){toast('알림 권한을 허용해야 받을 수 있어요');return}
+  const {messaging,getToken,reg}=await loadFCM();
+  const token=await getToken(messaging,{vapidKey:CFG.vapidKey,serviceWorkerRegistration:reg});
+  if(!token)throw 0;
+  store.set('fcmToken',token);
+  const r=await api({action:'subscribe',target:id,token});
+  if(!r.ok)throw 0;
+  S.subs.add(id);store.set('subs',[...S.subs]);toast('이 글에 새 글이 올라오면 알려드릴게요');
+  if($('#sheet').open)openSheet(id);
+ }catch(e){toast('알림을 설정하지 못했어요')}
+}
 // ── 후기·제보 ──
 let CFG={},COMM={reviews:[],places:[],fixes:[],discussions:[]};
 const BAD=['시발','씨발','씨빨','시빨','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','븅신','개새','새끼','좆','존나','졸라','지랄','ㅈㄹ','염병','엿먹','꺼져','닥쳐','미친놈','미친년','또라이','찐따','애미','느금','니미','fuck','shit','bitch','asshole'];
@@ -573,7 +604,8 @@ const dcList=id=>COMM.discussions.filter(r=>r.target===id).sort((a,b)=>String(b.
 function discussBlock(x){
  const list=dcList(x.id);
  const body=!CFG.reviewApi?'<p class="note" style="margin:0">토론방 기능을 준비하고 있어요.</p>':list.map(dcCard).join('')||'<p class="note" style="margin:0">아직 글이 없어요. 다녀온 분들과 이야기를 나눠 보세요.</p>';
- return `<h4>토론방${list.length?` <small>${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-discuss="${x.id}">글쓰기</button>`:''}`;
+ const subBtn=fcmReady()?`<button class="wbtn" data-sub="${x.id}">${S.subs.has(x.id)?'알림 끄기':'새 글 알림 받기'}</button>`:'';
+ return `<h4>토론방${list.length?` <small>${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-discuss="${x.id}">글쓰기</button>`:''}${subBtn}`;
 }
 function openDiscussWrite(id){
  const x=find(id);S.form={id};
@@ -760,6 +792,7 @@ document.addEventListener('click',ev=>{
  else if(ds.leave){if(!confirm('탈퇴하면 서버에 저장된 내 찜과 로그인 정보가 바로 지워져요. 이 기기의 찜은 남아요. 탈퇴할까요?'))return;api({action:'leave',session:SESSION}).then(r=>{logoutLocal();toast(r.msg||'탈퇴했어요');render()},()=>toast('탈퇴하지 못했어요. 잠시 후 다시 해 주세요'))}
  else if(ds.write){if($('#rvd').open)$('#rvd').close();openWrite(ds.write)}
  else if(ds.discuss){openDiscussWrite(ds.discuss)}
+ else if(ds.sub){toggleSub(ds.sub)}
  else if(ds.fix){openFix(ds.fix)}
  else if(ds.rvpage){openRv(ds.rvpage)}
  else if(ds.rvclose){$('#rvd').close()}
