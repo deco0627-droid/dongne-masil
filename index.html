@@ -101,8 +101,10 @@ h2 button{margin-left:auto;font:14px "Noto Sans KR";background:none;border:0;col
 .hrly span{display:block}
 .hrly .pop{color:#3d84c6;font-weight:700}
 .hrly .tmp{color:var(--gam);font-size:15px}
+.hrly>div.now{box-shadow:0 0 0 2px var(--gam) inset}
 .hero .hrly>div{background:#fff2;color:#fff}
 .hero .hrly b,.hero .hrly .pop{color:#fff}
+.hero .hrly>div.now{box-shadow:0 0 0 2px #fff inset}
 .sc i{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
 .g{background:var(--good)}.m{background:var(--mid)}.b{background:var(--bad)}
 .hero .g{background:#2f6b4f}.hero .m{background:#b07a10}.hero .b{background:#b3261e}
@@ -426,13 +428,14 @@ const GRADE_CLS={좋음:'g',보통:'m',나쁨:'b',매우나쁨:'b'};
 const uvTxt=v=>v==null?'':v<3?'낮음':v<6?'보통':v<8?'높음':v<11?'매우 높음':'위험';
 function airLine(r,d){const a=airOn(r,d);if(!a)return '';const p=[];if(a.pm10)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm10]||'m'}"></i>미세먼지 ${esc(a.pm10)}</span>`);if(a.pm25)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm25]||'m'}"></i>초미세먼지 ${esc(a.pm25)}</span>`);if(a.uv!=null)p.push(`<span class="sc"><i class="${a.uv<3?'g':a.uv<6?'m':'b'}"></i>자외선 ${a.uv} ${uvTxt(a.uv)}</span>`);return p.length?`<div class="scores">${p.join('')}</div>`:''}
 const fmtHour=t=>{const h=+t.slice(0,2),ap=h<12?'오전':'오후',h12=h%12||12;return `${ap} ${h12}시`};
-function hourlyBlock(w){
+function hourlyBlock(w,d){
  if(!w?.hourly?.length)return '';
- return `<details class="what"><summary>시간대별 기온·강수·바람 보기</summary><div class="hrly">${w.hourly.map(h=>`<div><b>${fmtHour(h.t)}</b>${h.tmp!=null?`<b class="tmp">${h.tmp}°</b>`:''}${skyIco(h.sky)}<span class="pop">강수 ${h.pop}%</span><span>${h.wind!=null?'바람 '+h.wind+'m/s':''}</span></div>`).join('')}</div></details>`;
+ const nowT=d&&key(d)===key(today)?String(new Date().getHours()).padStart(2,'0')+'00':'';
+ return `<details class="what"><summary>시간대별 기온·강수·바람 보기</summary><div class="hrly">${w.hourly.map(h=>`<div${h.t===nowT?' class="now"':''}><b>${fmtHour(h.t)}${h.t===nowT?' · 지금':''}</b>${h.tmp!=null?`<b class="tmp">${h.tmp}°</b>`:''}${skyIco(h.sky)}<span class="pop">강수 ${h.pop}%</span><span>${h.wind!=null?'바람 '+h.wind+'m/s':''}</span></div>`).join('')}</div></details>`;
 }
 function wxBlock(r,d,kind,label){
  const w=wxOn(r,d);if(!w)return '';const sc=weatherScore(w,kind);
- return `<h4>${md(d)} 날씨</h4><div class="wxline">${skyIco(w.sky)}<div><b>${label} ${sc.label}</b> · ${esc(sc.why.join(', '))}<br><span style="color:var(--sub);font-size:14px">${wxSummary(w)} (${esc(wxRegion(r).city)} 기준)</span>${airLine(r,d)}</div></div>${hourlyBlock(w)}`;
+ return `<h4>${md(d)} 날씨</h4><div class="wxline">${skyIco(w.sky)}<div><b>${label} ${sc.label}</b> · ${esc(sc.why.join(', '))}<br><span style="color:var(--sub);font-size:14px">${wxSummary(w)} (${esc(wxRegion(r).city)} 기준)</span>${airLine(r,d)}</div></div>${hourlyBlock(w,d)}`;
 }
 
 // ── 지도 연결 ──
@@ -496,7 +499,7 @@ function home(){
   <circle cx="50" cy="45" r="19" fill="${skin}"/><path d="M32 40q4-14 18-14t18 14q-6-6-18-5t-18 5z" fill="#2b1a10"/><path d="M38 30L50 2l12 28z" fill="#f2b33d"/><path d="M41 23l18 0M45 13h10" stroke="#7b3f8c" stroke-width="3"/><circle cx="50" cy="3" r="4" fill="#fff"/>
   <g transform="translate(0 3)">${face}</g><path d="M44 54q6 8 12 0z" fill="#3a2416"/></g></g>`;
  const scene=`<svg class="scene" viewBox="0 0 400 150" aria-hidden="true"><path d="M0 150V120q100-14 200-4t200-6v40z" fill="#c9431d"/>${stall}${walker}${party}</svg>`;
- const wx=w?`<div class="wx">${skyIco(w.sky)}<b>${esc(wxRegion(S.region).city)} ${wxSummary(w)}</b><div class="scores">${pill('나들이',weatherScore(w,'out'))}${pill('맨발걷기',weatherScore(w,'walk'))}${pill('야외 축제',weatherScore(w,'out'))}</div>${airLine(S.region,d)}${hourlyBlock(w)}</div>`:'';
+ const wx=w?`<div class="wx">${skyIco(w.sky)}<b>${esc(wxRegion(S.region).city)} ${wxSummary(w)}</b><div class="scores">${pill('나들이',weatherScore(w,'out'))}${pill('맨발걷기',weatherScore(w,'walk'))}${pill('야외 축제',weatherScore(w,'out'))}</div>${airLine(S.region,d)}${hourlyBlock(w,d)}</div>`:'';
  const HEAD=['오늘은 어디로 마실 갈까요?','장 보고, 맨발로 걷고, 축제 즐기고','발길 닿는 곳마다 행복한 하루','가까운 곳에 소소한 즐거움이 있어요','오늘도 가볍게 동네 한 바퀴','흙 밟고 바람 쐬러 나가 볼까요?','우리 동네 이야기가 열리는 날'];
  const evN=EVENTS.filter(x=>inR(x)&&x.start<=key(d)&&(x.end||x.start)>=key(d)).length;
  return `<section class="hero"><h1>${S.day===0?HEAD[(today.getDate()+today.getMonth())%HEAD.length]:md(d)+'엔 어디로 마실 갈까요?'}</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p><div class="hchips"><button data-go="market">장 서는 곳 <b>${ms.length}</b></button><button data-go="walk">맨발길 <b>${ws.length}</b></button><button data-go="event">축제·공연 <b>${evN}</b></button></div>${wx}${scene}</section>
@@ -787,6 +790,7 @@ async function submitForm(form){
  d.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')rvGo(RV.page+1);if(e.key==='ArrowLeft')rvGo(RV.page-1)});
  d.addEventListener('change',e=>{if(e.target.id==='rvsize'){RV.size=+e.target.value;store.set('rvsize',RV.size);RV.page=0;renderRv('')}if(e.target.id==='rvsort'){RV.sort=e.target.value;RV.page=0;renderRv('')}});}
 document.addEventListener('submit',e=>{if(['rf','pf','xf','df'].includes(e.target.id)){e.preventDefault();submitForm(e.target)}});
+document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.open){const now=e.target.querySelector('.hrly .now');if(now)now.scrollIntoView({inline:'center',block:'nearest'})}},true);
 const proposeBtn=kind=>CFG.reviewApi?`<button class="wbtn" data-propose="${kind}">우리 동네 ${KIND[kind]} 제보하기</button>`:'';
 
 const V={home,market,walk,event,saved};
