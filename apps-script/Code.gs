@@ -26,6 +26,7 @@
  *  - 토론방 글은 쓸 때 넣은 비밀번호(해시만 저장)로 나중에 본인이 수정·삭제할 수 있어요. 무차별 대입 방지로 기기·글당 10분에 8번까지만 시도 가능.
  *  - 푸시 발송용 비밀 값은 스크립트 속성에만 둡니다(절대 코드/시트에 적지 않기): FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY
  *    (Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성 으로 받은 JSON의 project_id/client_email/private_key 값).
+ *  - 푸시 알림이 안 갈 때: '로그' 탭(없으면 자동으로 생김)에 시간순으로 원인이 쌓입니다. 실행 기록을 뒤질 필요 없이 그 탭만 열어 보면 됩니다.
  */
 
 const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
@@ -269,12 +270,22 @@ function removeTokens(tokens) {
   const data = sh.getDataRange().getValues(), head = data[0], kc = head.indexOf('token');
   for (let i = data.length - 1; i >= 1; i--) if (tokens.includes(data[i][kc])) sh.deleteRow(i + 1);
 }
+// 진단 로그: 실행 기록을 뒤지는 대신 '로그' 시트에 바로 쌓는다 (최근 300줄만 유지).
+function dbg(msg) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ss.getSheetByName('로그') || ss.insertSheet('로그');
+    if (sh.getLastRow() === 0) sh.appendRow(['시간', '내용']);
+    sh.appendRow([new Date().toISOString(), String(msg)]);
+    if (sh.getLastRow() > 300) sh.deleteRows(2, sh.getLastRow() - 300);
+  } catch (err) {}
+}
 // 서비스 계정 JWT(RS256)로 OAuth 액세스 토큰을 얻음. 속성 세 개가 없으면 조용히 포기(글쓰기는 막지 않음).
 function fcmAccessToken() {
   const cache = CacheService.getScriptCache(), hit = cache.get('fcm_at'); if (hit) return hit;
   const props = PropertiesService.getScriptProperties();
   const email = props.getProperty('FCM_CLIENT_EMAIL'), rawKey = props.getProperty('FCM_PRIVATE_KEY');
-  if (!email || !rawKey) { Logger.log('FCM: FCM_CLIENT_EMAIL 또는 FCM_PRIVATE_KEY 속성이 없음'); return ''; }
+  if (!email || !rawKey) { dbg('FCM: FCM_CLIENT_EMAIL 또는 FCM_PRIVATE_KEY 속성이 없음'); return ''; }
   const key = rawKey.replace(/\\n/g, '\n');
   const now = Math.floor(Date.now() / 1000);
   const b64 = o => Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, '');
@@ -282,12 +293,12 @@ function fcmAccessToken() {
     iss: email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
   let sig;
   try { sig = Utilities.computeRsaSha256Signature(signInput, key); }
-  catch (err) { Logger.log('FCM: 개인 키 서명 실패 - ' + err); return ''; }
+  catch (err) { dbg('FCM: 개인 키 서명 실패 - ' + err); return ''; }
   const jwt = signInput + '.' + Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
   const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', contentType: 'application/x-www-form-urlencoded',
     payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }, muteHttpExceptions: true });
   const j = safeJson(res.getContentText());
-  if (!j.access_token) { Logger.log('FCM: 액세스 토큰 발급 실패 (' + res.getResponseCode() + ') ' + res.getContentText()); return ''; }
+  if (!j.access_token) { dbg('FCM: 액세스 토큰 발급 실패 (' + res.getResponseCode() + ') ' + res.getContentText()); return ''; }
   cache.put('fcm_at', j.access_token, 3300);
   return j.access_token;
 }
@@ -295,9 +306,9 @@ function fcmAccessToken() {
 function notifySubs(target, targetName) {
   try {
     const props = PropertiesService.getScriptProperties(), projectId = props.getProperty('FCM_PROJECT_ID');
-    if (!projectId) { Logger.log('FCM: FCM_PROJECT_ID 속성이 없음'); return; }
+    if (!projectId) { dbg('FCM: FCM_PROJECT_ID 속성이 없음'); return; }
     const tokens = rows('구독').filter(r => r.target === target).map(r => r.token).filter(Boolean);
-    Logger.log('FCM: target=' + target + ' 구독 토큰 ' + tokens.length + '개');
+    dbg('FCM: target=' + target + ' 구독 토큰 ' + tokens.length + '개');
     if (!tokens.length) return;
     const access = fcmAccessToken(); if (!access) return;
     const bad = [];
@@ -305,11 +316,11 @@ function notifySubs(target, targetName) {
       const res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + projectId + '/messages:send', {
         method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
         payload: JSON.stringify({ message: { token, notification: { title: targetName || '동네마실', body: '토론방에 새 글이 올라왔어요' }, webpush: { fcm_options: { link: SITE } } } }) });
-      Logger.log('FCM: 전송 결과 ' + res.getResponseCode() + ' ' + res.getContentText());
+      dbg('FCM: 전송 결과 ' + res.getResponseCode() + ' ' + res.getContentText());
       if (res.getResponseCode() >= 400 && /UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(res.getContentText())) bad.push(token);
     });
     if (bad.length) removeTokens(bad);
-  } catch (err) { Logger.log('FCM: notifySubs 예외 - ' + err); }
+  } catch (err) { dbg('FCM: notifySubs 예외 - ' + err); }
 }
 
 function report(b) {
