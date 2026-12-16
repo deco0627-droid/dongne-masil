@@ -274,17 +274,20 @@ function fcmAccessToken() {
   const cache = CacheService.getScriptCache(), hit = cache.get('fcm_at'); if (hit) return hit;
   const props = PropertiesService.getScriptProperties();
   const email = props.getProperty('FCM_CLIENT_EMAIL'), rawKey = props.getProperty('FCM_PRIVATE_KEY');
-  if (!email || !rawKey) return '';
+  if (!email || !rawKey) { Logger.log('FCM: FCM_CLIENT_EMAIL 또는 FCM_PRIVATE_KEY 속성이 없음'); return ''; }
   const key = rawKey.replace(/\\n/g, '\n');
   const now = Math.floor(Date.now() / 1000);
   const b64 = o => Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, '');
   const signInput = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
     iss: email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
-  const jwt = signInput + '.' + Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(signInput, key)).replace(/=+$/, '');
+  let sig;
+  try { sig = Utilities.computeRsaSha256Signature(signInput, key); }
+  catch (err) { Logger.log('FCM: 개인 키 서명 실패 - ' + err); return ''; }
+  const jwt = signInput + '.' + Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
   const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', contentType: 'application/x-www-form-urlencoded',
     payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }, muteHttpExceptions: true });
   const j = safeJson(res.getContentText());
-  if (!j.access_token) return '';
+  if (!j.access_token) { Logger.log('FCM: 액세스 토큰 발급 실패 (' + res.getResponseCode() + ') ' + res.getContentText()); return ''; }
   cache.put('fcm_at', j.access_token, 3300);
   return j.access_token;
 }
@@ -292,8 +295,9 @@ function fcmAccessToken() {
 function notifySubs(target, targetName) {
   try {
     const props = PropertiesService.getScriptProperties(), projectId = props.getProperty('FCM_PROJECT_ID');
-    if (!projectId) return;
+    if (!projectId) { Logger.log('FCM: FCM_PROJECT_ID 속성이 없음'); return; }
     const tokens = rows('구독').filter(r => r.target === target).map(r => r.token).filter(Boolean);
+    Logger.log('FCM: target=' + target + ' 구독 토큰 ' + tokens.length + '개');
     if (!tokens.length) return;
     const access = fcmAccessToken(); if (!access) return;
     const bad = [];
@@ -301,10 +305,11 @@ function notifySubs(target, targetName) {
       const res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + projectId + '/messages:send', {
         method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
         payload: JSON.stringify({ message: { token, notification: { title: targetName || '동네마실', body: '토론방에 새 글이 올라왔어요' }, webpush: { fcm_options: { link: SITE } } } }) });
+      Logger.log('FCM: 전송 결과 ' + res.getResponseCode() + ' ' + res.getContentText());
       if (res.getResponseCode() >= 400 && /UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(res.getContentText())) bad.push(token);
     });
     if (bad.length) removeTokens(bad);
-  } catch (err) {}
+  } catch (err) { Logger.log('FCM: notifySubs 예외 - ' + err); }
 }
 
 function report(b) {

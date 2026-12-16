@@ -199,6 +199,9 @@ h4 small{font-weight:400;color:var(--sub)}
 .ph img{width:96px;height:96px;object-fit:cover;border-radius:10px;display:block}
 .rep{position:absolute;top:6px;right:6px;border:0;background:none;color:var(--sub);font-size:13px;min-height:36px;padding:0 6px;text-decoration:underline}
 .ub .rep{position:static;margin-top:6px;padding:0}
+.repgrp{position:absolute;top:6px;right:6px;display:flex;gap:2px}
+.repgrp .rep{position:static;white-space:nowrap}
+.dcwide{padding-right:132px}
 .ctry{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px}.ctry.abroad{background:light-dark(#e3eefc,#1e3350);color:light-dark(#1d5fa8,#9cc7ff);padding:1px 8px;border-radius:999px}
 .flag{width:20px;height:15px;border-radius:2px;object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .tag.vpn{background:light-dark(#fdecc8,#4a3712);color:light-dark(#8a5a00,#ffd27a)}
@@ -605,7 +608,7 @@ function reviewBlock(x){
  const body=!CFG.reviewApi?'<p class="note" style="margin:0">후기 기능을 준비하고 있어요.</p>':list.slice(0,many?3:list.length).map(rvCard).join('')+(many?`<button class="more rvopen" data-rvpage="${x.id}">후기 ${list.length}개 모아보기 <span aria-hidden="true">›</span></button>`:'')||'<p class="note" style="margin:0">아직 후기가 없어요. 첫 후기를 남겨 주세요.</p>';
  return `<h4>방문 후기${list.length?` <span class="st">${stars(Math.round(avg))}</span> <small>${n?avg.toFixed(1)+'점 · ':''}${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-write="${x.id}">후기 쓰기 (사진 가능)</button>`:''}`;
 }
-const dcCard=r=>`<div class="rv"><div class="rvh">${who(r.name,r.country,r.ts,r.vpn)}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${photosHtml(r.photos,r.name+'님이 올린 사진')}<button class="rep" data-editdc="${esc(r.id)}">수정</button><button class="rep" data-deldc="${esc(r.id)}">삭제</button><button class="rep" data-report="discuss:${esc(r.id)}">신고</button></div>`;
+const dcCard=r=>`<div class="rv"><div class="rvh dcwide">${who(r.name,r.country,r.ts,r.vpn)}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${photosHtml(r.photos,r.name+'님이 올린 사진')}<div class="repgrp"><button class="rep" data-editdc="${esc(r.id)}">수정</button><button class="rep" data-deldc="${esc(r.id)}">삭제</button><button class="rep" data-report="discuss:${esc(r.id)}">신고</button></div></div>`;
 const dcList=id=>COMM.discussions.filter(r=>r.target===id).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
 function discussBlock(x){
  const list=dcList(x.id);
