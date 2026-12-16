@@ -3,6 +3,13 @@
  "googleClientId": "92313081433-114s9802fbvv3ha6jca1paao1m43p9r8.apps.googleusercontent.com",
  "privacyName": "동네마실 운영자",
  "privacyEmail": "edu.jkjin@gmail.com",
- "firebase": null,
+ "firebase": {
+  "apiKey": "AIzaSyC6mRxr0C6qy-hZ_INpJU96McA28rQebgs",
+  "authDomain": "dongne-masil-f7f71.firebaseapp.com",
+  "projectId": "dongne-masil-f7f71",
+  "storageBucket": "dongne-masil-f7f71.firebasestorage.app",
+  "messagingSenderId": "9891648822",
+  "appId": "1:9891648822:web:62f3202b3d12c650c34f97"
+ },
  "vapidKey": ""
 }
