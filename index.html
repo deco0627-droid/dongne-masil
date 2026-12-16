@@ -195,6 +195,8 @@ h4 small{font-weight:400;color:var(--sub)}
 .tag.vpn{background:light-dark(#fdecc8,#4a3712);color:light-dark(#8a5a00,#ffd27a)}
 .acct{display:grid;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px}.acct span{color:var(--sub);font-size:14px}.acct a{font-size:13px;color:var(--sub)}.what{font-size:14px;color:var(--sub)}.what summary{cursor:pointer;font-weight:700;color:var(--ink)}.what ul{margin:6px 0;padding-left:18px}
 .acts2{display:flex;gap:8px}.acts2 button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--app);color:var(--ink);font-weight:700}.acts2 .danger{color:var(--bad,#c0392b)}
+.agree{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-top:4px}.agree input{width:auto;min-height:auto}
+#gbtn.dim{opacity:.4;pointer-events:none;transition:opacity .15s}
 .fixes{display:grid;gap:8px}.fixes div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gam);border-radius:12px;padding:10px 12px;display:grid;gap:2px}.fixes small{color:var(--sub);font-size:12px}
 .fixbtn{color:var(--ink,inherit)!important;font-weight:600!important}
 .wbtn{width:100%;min-height:48px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;color:var(--gam)}
@@ -529,7 +531,7 @@ function accountBox(){
  const keep=`<details class="what"><summary>로그인하면 무엇이 저장되나요?</summary><ul><li>구글 계정 고유번호를 <b>알아볼 수 없게 바꾼 값</b>과 찜 목록만 저장해요.</li><li>이메일·이름·사진·IP 주소는 <b>저장하지 않아요.</b></li><li>회원 탈퇴를 누르면 서버에 있는 정보가 <b>바로 지워져요.</b></li></ul><a href="privacy.html">개인정보 처리방침 전체 보기</a></details>`;
  if(!gReady())return `<div class="acct"><b>찜은 이 기기에 저장돼요</b><span>브라우저 기록(사이트 데이터)을 지우거나 기기를 바꾸면 찜이 사라질 수 있어요.</span></div>`;
  if(SESSION)return `<div class="acct"><b>구글 계정으로 로그인했어요</b><span>찜 ${S.saved.size}개가 서버에 보관돼요. 기록을 지우거나 휴대폰을 바꿔도 다시 로그인하면 그대로 보여요.</span><div class="acts2"><button data-logout="1">로그아웃</button><button data-leave="1" class="danger">회원 탈퇴</button></div>${keep}</div>`;
- return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 <b>이 기기 브라우저에만</b> 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span><div id="gbtn"></div>${keep}</div>`}
+ return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 <b>이 기기 브라우저에만</b> 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span>${keep}<label class="agree"><input type="checkbox" id="loginAgree"> 위 내용과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요</label><div id="gbtn" class="dim"></div></div>`}
 // ── 후기·제보 ──
 let CFG={},COMM={reviews:[],places:[],fixes:[]};
 const BAD=['시발','씨발','씨빨','시빨','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','븅신','개새','새끼','좆','존나','졸라','지랄','ㅈㄹ','염병','엿먹','꺼져','닥쳐','미친놈','미친년','또라이','찐따','애미','느금','니미','fuck','shit','bitch','asshole'];
@@ -714,6 +716,7 @@ function openSheet(id){
  if(!$('#sheet').open)$('#sheet').showModal();
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)}
+document.addEventListener('change',ev=>{if(ev.target.id==='loginAgree'){const gb=$('#gbtn');if(gb)gb.classList.toggle('dim',!ev.target.checked)}});
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('button,dialog');if(!t)return;
  if(t.id==='sheet'||t.id==='rvd'){if(ev.target===t&&t.id==='sheet')t.close();return}
