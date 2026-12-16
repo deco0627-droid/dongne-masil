@@ -21,19 +21,22 @@
  *  - 구글 로그인: 구글 계정 고유번호(sub)를 SALT 와 섞어 SHA-256 으로 바꾼 값(uid)만 '회원' 탭에 저장. 이메일·이름·사진은 저장하지 않음.
  *    구글 OAuth 클라이언트 ID 는 사이트 data/config.json 의 googleClientId 에서 읽음.
  *  - IP 주소는 받지도 저장하지도 않습니다. 나라 코드(KR 등)만 저장합니다.
+ *  - 토론방: 장날·맨발길·축제 각 항목에 달리는 자유 글. '토론' 탭. 후기와 같은 신고·숨김 규칙을 그대로 씁니다. 글이 올라가면 notifySubs 를 부르는데,
+ *    지금은 빈 함수(아직 푸시 알림 미구현)입니다. 2단계에서 Firebase Cloud Messaging 으로 채울 예정.
  */
 
 const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
 const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client', 'tz', 'vpn'];
+const DISCUSS_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'text', 'photos', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
 const MEMBER_COLS = ['uid', 'ts', 'saved', 'sessions', 'last'];
-const SHEET = { review: '후기', place: '제보', fix: '정보수정' };
+const SHEET = { review: '후기', place: '제보', fix: '정보수정', discuss: '토론' };
 const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
 
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['회원', MEMBER_COLS]].forEach(([name, cols]) => {
+  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['토론', DISCUSS_COLS], ['회원', MEMBER_COLS]].forEach(([name, cols]) => {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }
     else { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; cols.forEach(c => { if (!head.includes(c)) sh.getRange(1, sh.getLastColumn() + 1).setValue(c); }); }
@@ -69,7 +72,10 @@ function doGet(e) {
     id: r.id, ts: r.ts, kind: r.kind, n: r.n, a: r.a, detail: safeJson(r.detail), src: r.src, name: r.name, country: r.country, status: r.status, vpn: isTrue(r.vpn),
     photos: String(r.photos || '').split(' ').filter(Boolean) }));
   const fixes = rows('정보수정').filter(r => r.status === '반영' && r.answer).map(r => ({ id: r.id, ts: r.ts, target: r.target, field: r.field, answer: r.answer, name: r.name }));
-  const out = JSON.stringify({ ok: true, reviews, places, fixes });
+  const discussions = rows('토론').filter(r => state(r) === 'shown').map(r => ({
+    id: r.id, ts: r.ts, target: r.target, name: r.name, country: r.country, text: r.text, vpn: isTrue(r.vpn),
+    photos: String(r.photos || '').split(' ').filter(Boolean) }));
+  const out = JSON.stringify({ ok: true, reviews, places, fixes, discussions });
   try { cache.put('list', out, 60); } catch (err) {}
   return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
 }
@@ -85,7 +91,7 @@ function doPost(e) {
     const client = clip(b.client, 40);
     const cache = CacheService.getScriptCache();
     if (client && cache.get('rate:' + client)) return json({ ok: false, msg: '잠시 후에 다시 올려 주세요.' });
-    const res = b.action === 'review' ? addReview(b) : b.action === 'place' ? addPlace(b) : b.action === 'fix' ? addFix(b) : { ok: false, msg: '알 수 없는 요청' };
+    const res = b.action === 'review' ? addReview(b) : b.action === 'place' ? addPlace(b) : b.action === 'fix' ? addFix(b) : b.action === 'discuss' ? addDiscuss(b) : { ok: false, msg: '알 수 없는 요청' };
     if (res.ok) { if (client) cache.put('rate:' + client, '1', 30); cache.remove('list'); }
     return json(res);
   } finally { lock.releaseLock(); }
@@ -94,16 +100,18 @@ function doPost(e) {
 function adminList(key) {
   if (!isAdmin(key)) return json({ ok: false, msg: '관리자 키가 맞지 않아요.' });
   const pick = (r, kind) => ({ kind, id: r.id, ts: r.ts, name: r.name, country: r.country, reports: +r.reports || 0, review: r.review || '', state: state(r),
-    title: kind === 'review' ? (r.targetName || r.target) : r.n, text: kind === 'review' ? r.text : (r.a + ' · ' + (safeJson(r.detail).info || '')),
+    title: kind === 'place' ? r.n : (r.targetName || r.target), text: kind === 'place' ? (r.a + ' · ' + (safeJson(r.detail).info || '')) : r.text,
     photos: String(r.photos || '').split(' ').filter(Boolean), status: r.status || '', tz: r.tz || '', vpn: isTrue(r.vpn) });
-  const rv = rows('후기'), pl = rows('제보'), fx = rows('정보수정');
+  const rv = rows('후기'), pl = rows('제보'), fx = rows('정보수정'), ds = rows('토론');
   const today = new Date().toISOString().slice(0, 10), isToday = r => String(r.ts instanceof Date ? r.ts.toISOString() : r.ts).slice(0, 10) === today;
   return json({ ok: true,
     stats: { reviews: rv.filter(r => state(r) !== 'removed').length, places: pl.filter(r => state(r) !== 'removed').length, fixes: fx.filter(r => r.status === '반영').length,
-      today: [...rv, ...pl, ...fx].filter(isToday).length, members: Math.max(0, rows('회원').length), removed: rv.filter(r => state(r) === 'removed').length },
+      discussions: ds.filter(r => state(r) !== 'removed').length,
+      today: [...rv, ...pl, ...fx, ...ds].filter(isToday).length, members: Math.max(0, rows('회원').length), removed: rv.filter(r => state(r) === 'removed').length },
     badBuiltIn: BAD.length, badExtra: extraWords(),
-    reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
-    recent: rv.filter(r => isTrue(r.public) && state(r) === 'shown').slice(-50).reverse().map(r => pick(r, 'review')),
+    reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place')), ...ds.map(r => pick(r, 'discuss'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
+    recent: [...rv.filter(r => isTrue(r.public) && state(r) === 'shown').map(r => pick(r, 'review')), ...ds.filter(r => state(r) === 'shown').map(r => pick(r, 'discuss'))]
+      .sort((a, b) => String(a.ts).localeCompare(String(b.ts))).slice(-50).reverse(),
     privateReviews: rv.filter(r => !isTrue(r.public) && state(r) !== 'removed').map(r => pick(r, 'review')),
     pending: pl.filter(r => r.status === '확인 대기' && state(r) !== 'removed').map(r => pick(r, 'place')),
     fixes: fx.filter(r => r.status === '확인 대기').map(r => ({ kind: 'fix', id: r.id, ts: r.ts, name: r.name, country: r.country, reports: 0, title: (r.targetName || r.target) + ' · ' + r.field, field: r.field, text: r.text, tz: r.tz || '', vpn: isTrue(r.vpn),
@@ -163,6 +171,20 @@ function addFix(b) {
   return { ok: true, id, msg: '고마워요! 관리자가 확인한 뒤 반영할게요.' };
 }
 
+function addDiscuss(b) {
+  const name = clip(b.name, 20), text = clip(b.text, 800), target = clip(b.target, 60);
+  if (!name || !target) return { ok: false, msg: '닉네임을 적어 주세요.' };
+  if (!text && !(b.photos || []).length) return { ok: false, msg: '내용이나 사진을 넣어 주세요.' };
+  const bad = check(name + ' ' + text); if (bad) return { ok: false, msg: bad };
+  if (/https?:\/\/|www\./i.test(text)) return { ok: false, msg: '글에는 링크를 넣을 수 없어요.' };
+  const photos = savePhotos(b.photos);
+  const id = Utilities.getUuid().slice(0, 8);
+  append('토론', DISCUSS_COLS, { id, ts: new Date().toISOString(), target, targetName: clip(b.targetName, 80), name, country: clip(b.country, 2).toUpperCase(),
+    text, photos: photos.join(' '), reports: 0, hidden: false, client: clip(b.client, 40), ...net(b) });
+  notifySubs(target, clip(b.targetName, 80));
+  return { ok: true, id, msg: '올렸어요.' };
+}
+
 function addPlace(b) {
   const kind = ['market', 'walk', 'festival'].includes(b.kind) ? b.kind : '';
   const n = clip(b.n, 60), a = clip(b.a, 100), name = clip(b.name, 20);
@@ -178,11 +200,14 @@ function addPlace(b) {
   return { ok: true, id, status, msg: status === '공공데이터 일치' ? '공공데이터와 일치해서 바로 올렸어요.' : '올렸어요. 확인 전까지 주민 제보로 표시돼요.' };
 }
 
+// 푸시 알림(2단계에서 구현): 지금은 아무것도 하지 않음
+function notifySubs(target, targetName) {}
+
 function report(b) {
   const cache = CacheService.getScriptCache(), rk = 'rep:' + clip(b.client, 40) + ':' + b.id;
   if (b.client && cache.get(rk)) return json({ ok: true, msg: '이미 신고했어요.' });
   if (b.client) cache.put(rk, '1', 21600);
-  const sheetName = b.kind === 'place' ? '제보' : '후기', sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const sheetName = SHEET[b.kind] || '후기', sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   const data = sh.getDataRange().getValues(), head = data[0], ci = head.indexOf('reports');
   for (let i = 1; i < data.length; i++) if (String(data[i][0]) === String(b.id)) {
     sh.getRange(i + 1, ci + 1).setValue((+data[i][ci] || 0) + 1);

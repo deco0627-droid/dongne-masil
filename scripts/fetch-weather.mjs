@@ -63,7 +63,7 @@ async function region(R) {
   const b = vilageBase();
   const items = await api('VilageFcstInfoService_2.0/getVilageFcst', { base_date: b.date, base_time: b.time, nx: R.nx, ny: R.ny });
   for (const it of items) {
-    const d = (days[iso(it.fcstDate)] ??= { pops: [], skys: [], ptys: [], winds: [] }), v = it.fcstValue;
+    const d = (days[iso(it.fcstDate)] ??= { pops: [], skys: [], ptys: [], winds: [], byTime: {} }), v = it.fcstValue;
     const day = it.fcstTime >= '0900' && it.fcstTime <= '1800';
     if (it.category === 'TMN') d.tmin = +v;
     if (it.category === 'TMX') d.tmax = +v;
@@ -72,11 +72,22 @@ async function region(R) {
     if (day && it.category === 'SKY') d.skys.push(+v);
     if (day && it.category === 'PTY') d.ptys.push(+v);
     if (day && it.category === 'WSD') d.winds.push(+v);
+    // 시간대별 상세(강수확률·바람세기)용: 하루 전체 시간대를 따로 모아 둠
+    if (['TMP', 'POP', 'SKY', 'PTY', 'WSD'].includes(it.category)) {
+      const h = (d.byTime[it.fcstTime] ??= {});
+      if (it.category === 'TMP') h.tmp = +v;
+      if (it.category === 'POP') h.pop = +v;
+      if (it.category === 'SKY') h.sky = +v;
+      if (it.category === 'PTY') h.pty = +v;
+      if (it.category === 'WSD') h.wind = +v;
+    }
   }
   const out = Object.entries(days).map(([date, d]) => {
     const pty = d.ptys.find(x => x > 0) || 0, sky = Math.max(...d.skys, 1);
+    const hourly = Object.entries(d.byTime).filter(([, h]) => h.tmp != null || h.pop != null).sort(([a], [b]) => a.localeCompare(b))
+      .map(([t, h]) => ({ t, tmp: h.tmp ?? null, pop: h.pop ?? 0, wind: h.wind != null ? +h.wind.toFixed(1) : null, sky: skyText(h.sky || 1, h.pty || 0) }));
     return { date, tmin: d.tmin ?? Math.min(...(d.tmps || [NaN])), tmax: d.tmax ?? Math.max(...(d.tmps || [NaN])),
-      pop: Math.max(0, ...d.pops), sky: skyText(sky, pty), wind: +Math.max(0, ...d.winds).toFixed(1) };
+      pop: Math.max(0, ...d.pops), sky: skyText(sky, pty), wind: +Math.max(0, ...d.winds).toFixed(1), ...(hourly.length ? { hourly } : {}) };
   }).filter(x => Number.isFinite(x.tmin) && Number.isFinite(x.tmax));
 
   // 중기예보 4~10일
