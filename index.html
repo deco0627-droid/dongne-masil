@@ -100,6 +100,7 @@ h2 button{margin-left:auto;font:14px "Noto Sans KR";background:none;border:0;col
 .hrly svg{width:22px;height:22px;margin:2px auto}
 .hrly span{display:block}
 .hrly .pop{color:#3d84c6;font-weight:700}
+.hrly .tmp{color:var(--gam);font-size:15px}
 .hero .hrly>div{background:#fff2;color:#fff}
 .hero .hrly b,.hero .hrly .pop{color:#fff}
 .sc i{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
@@ -427,7 +428,7 @@ function airLine(r,d){const a=airOn(r,d);if(!a)return '';const p=[];if(a.pm10)p.
 const fmtHour=t=>{const h=+t.slice(0,2),ap=h<12?'오전':'오후',h12=h%12||12;return `${ap} ${h12}시`};
 function hourlyBlock(w){
  if(!w?.hourly?.length)return '';
- return `<details class="what"><summary>시간대별 강수·바람 보기</summary><div class="hrly">${w.hourly.map(h=>`<div><b>${fmtHour(h.t)}</b>${skyIco(h.sky)}<span class="pop">강수 ${h.pop}%</span><span>${h.wind!=null?'바람 '+h.wind+'m/s':''}</span></div>`).join('')}</div></details>`;
+ return `<details class="what"><summary>시간대별 기온·강수·바람 보기</summary><div class="hrly">${w.hourly.map(h=>`<div><b>${fmtHour(h.t)}</b>${h.tmp!=null?`<b class="tmp">${h.tmp}°</b>`:''}${skyIco(h.sky)}<span class="pop">강수 ${h.pop}%</span><span>${h.wind!=null?'바람 '+h.wind+'m/s':''}</span></div>`).join('')}</div></details>`;
 }
 function wxBlock(r,d,kind,label){
  const w=wxOn(r,d);if(!w)return '';const sc=weatherScore(w,kind);
