@@ -358,7 +358,7 @@ const opens=(m,d)=>{const x=d.getDate();return x!==31&&m.d.includes(x%10===0?10:
 const nextOpen=(m,n)=>{const r=[];for(let i=0;r.length<n&&i<60;i++){const d=addD(today,i);if(opens(m,d))r.push(d)}return r};
 const hash=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
 const S={q:'',region:store.get('region','all'),day:0,walkF:'all',evF:'all',saved:new Set(store.get('saved',[]))};
-let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE;
+let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={};
 S.sgg='all';
 if(!SIDO.includes(S.region))S.region='all';
 $('#region').insertAdjacentHTML('beforeend',SIDO.map(n=>`<option>${n}</option>`).join(''));
@@ -570,6 +570,13 @@ function renderRv(dir){
  <p class="note" style="text-align:center;margin:4px 0 0">${RV.page+1} / ${pages}쪽 · 옆으로 밀어서 넘길 수 있어요</p>`;
 }
 function rvGo(p){const pages=Math.max(1,Math.ceil(rvList(RV.id).length/RV.size));if(p<0||p>=pages||p===RV.page)return;const dir=p>RV.page?'next':'prev';RV.page=p;renderRv(dir);$('#rvd').scrollTop=0}
+const LINK_CAT={news:'기사',official:'공식·구청/동사무소',blog:'블로그 후기',company:'행사 업체',youtube:'유튜버 영상'};
+function linksBlock(key){
+ const L=LINKS[key];if(!L)return '';
+ const cards=Object.keys(LINK_CAT).flatMap(c=>(L[c]||[]).filter(it=>it.u).map(it=>({...it,c})));
+ if(!cards.length)return '';
+ return `<h4>더 알아보기</h4><div class="src">${cards.map(it=>`<a href="${esc(it.u)}" target="_blank" rel="noopener"><b>${esc(it.t)}</b><span>${LINK_CAT[it.c]}${it.s?' · '+esc(it.s):''}</span></a>`).join('')}</div>`;
+}
 const STATUS_TXT=s=>s==='확인됨'||s==='공공데이터 일치'?'확인됨':'확인 전';
 function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts,p.vpn)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}<button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
 const ub=x=>x.user?`<span class="tag ${STATUS_TXT(x.user.status)==='확인됨'?'ok':'wait'}">주민 제보 · ${STATUS_TXT(x.user.status)}</span>`:'';
@@ -700,6 +707,7 @@ function openSheet(id){
   <h4>방문 평가</h4>${evalBlock(x)}
   ${x.indoor?'':wxBlock(x.r,ed>=today?ed:today,'out','야외 축제')}
   ${x.url?`<p style="margin:12px 0 0"><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--plum);font-weight:700">공식 홈페이지</a></p>`:''}
+  ${x.key?linksBlock(x.key):''}
   ${x.place?mapLinks({n:x.place,a:x.a,lat:x.lat,lng:x.lng}):''}`}
  $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div>${h}${x.user?userBlock(x):''}${fixBlock(x)}${reviewBlock(x)}<div class="acts"><button data-heart="${id}" class="${S.saved.has(id)?'':'pri'}">${S.saved.has(id)?'찜 해제':'찜하기'}</button><button data-copy="${id}">정보 복사</button></div>`;
  $('#sheetBody').dataset.id=id;
@@ -747,7 +755,7 @@ render();
 
 // ── 데이터 불러오기 ──
 const get=p=>fetch(p).then(r=>r.ok?r.json():null).catch(()=>null);
-const [mk,wx,fe,ar,td,wp,cf,aq]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json'].map(get));
+const [mk,wx,fe,ar,td,wp,cf,aq,lk]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json'].map(get));
 if(cf)CFG=cf;
 if(aq?.regions)AIR=aq;
 if(td?.stations)TIDES=td;
@@ -760,6 +768,7 @@ if(mk?.markets?.length){
 if(wx?.regions)WX=wx;
 if(ar)ARCH=ar;
 if(fe?.items?.length){FEST=fe;EVENTS=fe.items.map(f=>({...f,id:'f'+hash(f.n+f.start)}))}
+if(lk?.items)LINKS=lk.items;
 norm(MARKETS);norm(EVENTS);fillSgg();
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
 loadComm();

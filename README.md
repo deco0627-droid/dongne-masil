@@ -12,6 +12,7 @@
 | `data/markets.json` | 공공데이터포털 전국전통시장표준데이터 | GitHub Actions, 매달 (관리자 페이지 CSV 업로드는 비상용) |
 | `data/weather.json` | 기상청 단기·중기예보 | GitHub Actions, 3시간마다 |
 | `data/festivals.json`, `data/festival-archive.json` | 전국문화축제표준데이터 | GitHub Actions, 매일 |
+| `data/festival-links.json` | 기사·구청/동사무소 공지·블로그·행사 업체·유튜버 영상 수작업 조사 | 자동 갱신 없음, 필요할 때 수작업으로 갱신 |
 
 ## 자동 업데이트 켜기
 
