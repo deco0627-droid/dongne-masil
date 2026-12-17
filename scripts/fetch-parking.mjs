@@ -23,7 +23,7 @@ for (let page = 1; page < 500; page++) {
   if (!body) throw new Error(root.header?.resultMsg || txt.slice(0, 200));
   const raw = body.items?.item ?? body.items ?? [];
   const items = Array.isArray(raw) ? raw : [raw];
-  if (page === 1) console.log('필드:', Object.keys(items[0] || {}).join(','));
+  if (page === 1) { console.log('필드:', Object.keys(items[0] || {}).join(',')); console.log('샘플:', JSON.stringify(items.slice(0, 3))); }
   all.push(...items);
   if (!items.length || all.length >= +body.totalCount) break;
 }
