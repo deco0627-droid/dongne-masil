@@ -1,7 +1,5 @@
 // 전국주차장정보표준데이터(공공데이터포털, 무료) → data/parking.json
 // 필요: 환경변수 DATA_GO_KR_KEY (기존 키 그대로 사용, 별도 비용 없음)
-// 필드 이름이 공식 명세에 전체가 나와 있지 않아 여러 후보로 추정했습니다. 처음 실행한 로그의
-// "필드:" 줄을 보고 실제 이름과 다르면 FIELDS/pick() 후보를 맞춰 고치세요.
 import fs from 'node:fs';
 
 const KEY = process.env.DATA_GO_KR_KEY;
@@ -23,7 +21,7 @@ for (let page = 1; page < 500; page++) {
   if (!body) throw new Error(root.header?.resultMsg || txt.slice(0, 200));
   const raw = body.items?.item ?? body.items ?? [];
   const items = Array.isArray(raw) ? raw : [raw];
-  if (page === 1) { console.log('필드:', Object.keys(items[0] || {}).join(',')); console.log('샘플:', JSON.stringify(items.slice(0, 3))); }
+  if (page === 1) console.log('필드:', Object.keys(items[0] || {}).join(','));
   all.push(...items);
   if (!items.length || all.length >= +body.totalCount) break;
 }
@@ -35,15 +33,15 @@ const rows = all.map(r => {
   const a = pick(r, ['rdnmadr', 'RDNMADR', 'lnmadr', 'LNMADR', 'addr']);
   const lat = num(pick(r, ['latitude', 'LAT', 'la', 'lat']));
   const lng = num(pick(r, ['longitude', 'LOT', 'lo', 'lng', 'lon']));
-  const feeDiv = pick(r, ['chgInfo', 'prkCmprtFeeSe', 'parkingChargeInfo', 'feeInfo', 'payYn']);
+  const feeDiv = pick(r, ['parkingchrgeInfo', 'chgInfo', 'prkCmprtFeeSe', 'feeInfo', 'payYn']);
   const free = FEE_FREE.test(feeDiv) || feeDiv === 'N';
-  const baseTime = pick(r, ['prkCmprtBassTime', 'baseTime', 'bassTime']);
-  const baseFee = pick(r, ['prkCmprtBassChrg', 'baseFee', 'bassChrg']);
-  const addTime = pick(r, ['prkCmprtAddUnitTime', 'addUnitTime']);
-  const addFee = pick(r, ['prkCmprtAddUnitChrg', 'addUnitChrg']);
-  const dayFee = pick(r, ['prkCmprtDayChrg', 'oneDayChrg', 'dayMaxChrg']);
-  const monthFee = pick(r, ['prkCmprtMtChrg', 'monthChrg']);
-  const cap = num(pick(r, ['prkcmprtCo', 'prkCmprtCnt', 'prkcmprtcnt', 'capacity']));
+  const baseTime = pick(r, ['basicTime', 'prkCmprtBassTime', 'bassTime']);
+  const baseFee = pick(r, ['basicCharge', 'prkCmprtBassChrg', 'bassChrg']);
+  const addTime = pick(r, ['addUnitTime', 'prkCmprtAddUnitTime']);
+  const addFee = pick(r, ['addUnitCharge', 'prkCmprtAddUnitChrg', 'addUnitChrg']);
+  const dayFee = pick(r, ['dayCmmtkt', 'prkCmprtDayChrg', 'oneDayChrg', 'dayMaxChrg']);
+  const monthFee = pick(r, ['monthCmmtkt', 'prkCmprtMtChrg', 'monthChrg']);
+  const cap = num(pick(r, ['prkcmprt', 'prkcmprtCo', 'prkCmprtCnt', 'capacity']));
   const tel = pick(r, ['phoneNumber', 'telNo', 'tel']);
   let fee = '';
   if (free) fee = '무료';
