@@ -76,8 +76,8 @@ textarea{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radiu
   <h2>새 소식 후보 (뉴스)</h2>
   <p class="note">매일 아침 뉴스에서 새로 생긴 맨발길·장터·축제 소식을 모아요. 기사를 열어 사실을 확인하고, 맨발길이면 <b>맨발길로 추가</b>를 눌러 앱에 올리세요. 올리려면 아래 <b>2. 저장소에 반영</b>의 계정·토큰이 필요해요. 설명은 기사 문장을 베끼지 말고 직접 짧게 써 주세요(저작권).</p>
   <div class="chips" id="ntabs"></div>
-  <div id="nlist"></div>
   <p class="msg" id="nmsg" role="status"></p>
+  <div id="nlist"></div>
 </section>
 
 
@@ -98,7 +98,7 @@ textarea{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radiu
   <h2>2. 저장소에 반영</h2>
   <p class="note">GitHub 개인 토큰(Fine-grained, 이 저장소의 Contents 읽기·쓰기 권한)이 필요합니다. 토큰은 이 기기 브라우저에만 저장됩니다.</p>
   <div class="grid">
-    <div><label for="owner">계정</label><input id="owner" placeholder="GitHub 아이디"></div>
+    <div><label for="owner">계정</label><input id="owner" placeholder="GitHub 아이디" value="deco0627-droid"></div>
     <div><label for="repo">저장소</label><input id="repo" value="dongne-masil"></div>
     <div><label for="branch">브랜치</label><input id="branch" value="main"></div>
   </div>
@@ -270,7 +270,7 @@ const dupBox = (x, dup) => `<div class="card" style="border-color:#e0a23a"><b>�
 const inTitle = t => { const s = String(t).replace(/\s/g, ''); return KNOWN_W.filter(w => w.c.length >= 3 && s.includes(w.c)).slice(0, 2); };
 const nhidden = new Set((() => { try { return JSON.parse(store.get('newsHidden') || '[]') } catch { return [] } })());
 const hashS = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
-const nmsg = (t, cls = '') => { $('#nmsg').textContent = t; $('#nmsg').className = 'msg ' + cls; };
+const nmsg = (t, cls = '') => { const el = $('#w-msg') || $('#nmsg'); el.innerHTML = esc(t) + (/토큰/.test(t) ? ' <button type="button" data-gotok="1">토큰 넣으러 가기</button>' : ''); el.className = 'msg ' + cls; el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 function renderNews() {
   const vis = NEWS.filter(x => !nhidden.has(x.id));
   $('#ntabs').innerHTML = Object.entries(NK).map(([k, l]) => `<button role="tab" data-ntab="${k}" aria-selected="${k === NF}">${l}<b>${vis.filter(x => x.kind === k).length}</b></button>`).join('');
@@ -286,6 +286,7 @@ function renderNews() {
       <label><input type="checkbox" id="w-wash" style="width:auto"${ex?.wash ? ' checked' : ''}> 세족장 있음</label>
       <label for="w-info">설명 (직접 짧게)</label><input id="w-info" maxlength="200" placeholder="예: 철새도래지 공원 안 160m 황톳길. 2026년 12월 준공." value="${esc(ex?.info || '')}">
       <div id="w-dup"></div>
+      <p class="msg" id="w-msg" role="status"></p>
       <div class="row"><button class="pri" data-nsave="${esc(x.id)}">앱에 올리기</button><button data-nadd="">취소</button></div>`)(x.ex) : ''}</div>`).join('') || '<p class="note">새 소식이 없어요.</p>';
 }
 async function repoJSON(path) {
@@ -297,6 +298,7 @@ async function repoJSON(path) {
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
 }
 $('#nlist').addEventListener('click', async e => {
+  if (e.target.closest('[data-gotok]')) { const tk = $('#owner').value.trim() ? $('#token') : $('#owner'); tk.scrollIntoView({ block: 'center', behavior: 'smooth' }); return setTimeout(() => tk.focus(), 400); }
   const h = e.target.closest('[data-nhide]'); if (h) { nhidden.add(h.dataset.nhide); store.set('newsHidden', JSON.stringify([...nhidden].slice(-1000))); return renderNews(); }
   const a = e.target.closest('[data-nadd]'); if (a) { NOPEN = a.dataset.nadd; renderNews(); const x0 = NEWS.find(n => n.id === NOPEN); const d0 = x0 && $('#w-n')?.value ? similarWalks($('#w-n').value) : []; if (d0.length) { $('#w-dup').innerHTML = dupBox(x0, d0); nmsg('이미 앱에 있는 곳 같아요. 같은 곳이면 기사만 덧붙이세요.', 'bad'); } return $('#w-n')?.focus(); }
   const rf = e.target.closest('[data-nref]');
@@ -311,7 +313,7 @@ $('#nlist').addEventListener('click', async e => {
       cur.updated = new Date().toISOString().slice(0, 10);
       await put('data/walks-manual.json', cur);
       nhidden.add(x.id); store.set('newsHidden', JSON.stringify([...nhidden].slice(-1000))); NOPEN = '';
-      nmsg(`'${w.n}'에 기사를 출처로 덧붙였어요. 1~2분 뒤 앱에 반영돼요.`, 'ok'); renderNews();
+      renderNews(); nmsg(`'${w.n}'에 기사를 출처로 덧붙였어요. 1~2분 뒤 앱에 반영돼요.`, 'ok');
     } catch (err) { rf.disabled = false; nmsg('덧붙이지 못했어요: ' + err.message, 'bad'); }
     return;
   }
@@ -334,7 +336,7 @@ $('#nlist').addEventListener('click', async e => {
     cur.updated = new Date().toISOString().slice(0, 10);
     await put('data/walks-manual.json', cur);
     nhidden.add(x.id); store.set('newsHidden', JSON.stringify([...nhidden].slice(-1000))); NOPEN = '';
-    nmsg(`'${n}'을(를) 올렸어요. 1~2분 뒤 앱에 나타나요.`, 'ok'); renderNews();
+    renderNews(); nmsg(`'${n}'을(를) 올렸어요. 1~2분 뒤 앱에 나타나요.`, 'ok');
   } catch (err) { s.disabled = false; nmsg('실패: ' + err.message, 'bad'); }
 });
 $('#ntabs').addEventListener('click', e => { const t = e.target.closest('[data-ntab]'); if (t) { NF = t.dataset.ntab; NOPEN = ''; renderNews(); } });
