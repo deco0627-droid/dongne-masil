@@ -33,9 +33,11 @@ header{position:sticky;top:0;z-index:5;background:var(--app);display:flex;align-
 .logo{font:28px/1 Jua,sans-serif;color:var(--gam);margin:0}
 .logo small{font-size:15px;color:var(--sub);margin-left:6px}
 .logo{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#lang{flex:none;font:14px "Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 6px;min-height:44px}
+#lang{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:1px solid var(--line);border-radius:50%;color:transparent;font:14px "Noto Sans KR",sans-serif;-webkit-appearance:none;appearance:none;cursor:pointer;
+ background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z'/%3E%3C/svg%3E") center/22px no-repeat}
+#lang option{color:#222;background:#fff}
 .trlink{display:inline-block;margin:8px 0 0;font-size:14px;font-weight:700;color:var(--gam)}
-#region{margin-left:auto;font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px}
+#region{margin-left:auto;font:15px "Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 8px 8px 12px;min-height:44px;max-width:112px}
 #subbar{position:sticky;top:69px;z-index:4;background:var(--app);display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--sub)}
 #subbar[hidden]{display:none}
 #sgg{flex:1;font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:6px 12px;min-height:44px}
@@ -269,7 +271,7 @@ h4 small{font-weight:400;color:var(--sub)}
   <select id="region" aria-label="지역 선택">
     <option value="all">전국</option>
   </select>
-  <select id="lang" aria-label="Language · 언어" data-noi18n><option value="ko">KO</option><option value="en">EN</option><option value="ja">JA</option><option value="zh">中文</option></select>
+  <select id="lang" aria-label="Language · 언어" title="Language · 언어" data-noi18n><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option><option value="zh">中文</option></select>
 </header>
 <div id="subbar" hidden><label for="sgg">시·군·구</label><select id="sgg"><option value="all">전체</option></select></div>
 <main id="view"><div class="loadmascot" role="status">
@@ -553,7 +555,7 @@ function home(){
  const wx=w?`<div class="wx">${skyIco(w.sky)}<b>${esc(wxRegion(S.region).city)} ${wxSummary(w)}</b><div class="scores">${pill('나들이',weatherScore(w,'out'))}${pill('맨발걷기',weatherScore(w,'walk'))}${pill('야외 축제',weatherScore(w,'out'))}</div>${airLine(S.region,d)}${hourlyBlock(w,d)}</div>`:'';
  const HEAD=['오늘은 어디로 마실 갈까요?','장 보고, 맨발로 걷고, 축제 즐기고','발길 닿는 곳마다 행복한 하루','가까운 곳에 소소한 즐거움이 있어요','오늘도 가볍게 동네 한 바퀴','흙 밟고 바람 쐬러 나가 볼까요?','우리 동네 이야기가 열리는 날'];
  const evN=EVENTS.filter(x=>inR(x)&&x.start<=key(d)&&(x.end||x.start)>=key(d)).length;
- return `<section class="hero"><h1>${S.day===0?HEAD[(today.getDate()+today.getMonth())%HEAD.length]:md(d)+'엔 어디로 마실 갈까요?'}</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p><div class="hchips"><button data-go="market">장 서는 곳 <b>${ms.length}</b></button><button data-go="walk">맨발길 <b>${ws.length}</b></button><button data-go="camp">캠핑장 <b>${cps.length}</b></button><button data-go="event">축제·공연 <b>${evN}</b></button></div>${wx}${scene}</section>
+ return `<section class="hero"><h1>${S.day===0?HEAD[(today.getDate()+today.getMonth())%HEAD.length]:md(d)+'엔 어디로 마실 갈까요?'}</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p><div class="hchips"><button data-go="market">장 서는 곳 <b>${LOADING?'…':ms.length}</b></button><button data-go="walk">맨발길 <b>${LOADING?'…':ws.length}</b></button><button data-go="camp">캠핑장 <b>${LOADING?'…':cps.length}</b></button><button data-go="event">축제·공연 <b>${LOADING?'…':evN}</b></button></div>${LOADING?'<p style="margin:8px 0 0;font-size:14px;opacity:.9">최신 자료를 불러오는 중이에요…</p>':''}${wx}${scene}</section>
  ${WX?.sample?'<p class="note">날씨는 예시예요. 공공데이터 인증키를 연결하면 기상청 예보로 바뀌어요.</p>':''}
  ${dayStrip('out')}
  <div class="list">${ms.length?ms.slice(0,6).map(mItem).join('')+(ms.length>6?`<button class="more" data-go="market">${ms.length-6}곳 더 보기</button>`:''):`<p class="empty">이 날은 장이 서지 않아요. 다른 날짜를 골라 보세요.</p>`}</div>
@@ -622,7 +624,9 @@ async function doInstall(){
  if(isIOS())return toast('공유 버튼(⬆) → "홈 화면에 추가"를 눌러 주세요');
  toast('이 브라우저 메뉴에서 "홈 화면에 추가"를 찾아 주세요')
 }
-function editNick(){const cur=store.get('nick','');const n=prompt('글 쓸 때 쓸 닉네임을 입력해 주세요',cur);if(n==null)return;store.set('nick',n.trim());toast('닉네임을 저장했어요');render()}
+async function editNick(){const cur=store.get('nick','');const n=(prompt('글 쓸 때 쓸 닉네임을 입력해 주세요',cur)??'').trim();if(!n||n===cur)return;
+ if(CFG.reviewApi){try{const r=await api({action:'nick',name:n});if(!r.ok){alert(r.msg||'쓸 수 없는 닉네임이에요.');return}}catch(e){}}
+ store.set('nick',n);toast('닉네임을 저장했어요');render()}
 // ── 아침 날씨 요약 알림: '구독' 시트를 target='digest:지역' 으로 그대로 재사용 ──
 async function fcmToken(){
  if(store.get('fcmToken',''))return store.get('fcmToken','');
@@ -750,14 +754,15 @@ async function toggleSub(id){
  }catch(e){toast('알림을 설정하지 못했어요');syncSaved()}
 }
 // ── 후기·제보 ──
-let CFG={},COMM={reviews:[],places:[],fixes:[],discussions:[]};
+let LOADING=true;let CFG={},COMM={reviews:[],places:[],fixes:[],discussions:[]};
 const BAD=['시발','씨발','씨빨','시빨','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','븅신','개새','새끼','좆','존나','졸라','지랄','ㅈㄹ','염병','엿먹','꺼져','닥쳐','미친놈','미친년','또라이','찐따','애미','느금','니미','fuck','shit','bitch','asshole'];
 const badWord=t=>{const s=String(t).toLowerCase().replace(/[\s.\-_*~!@#$%^&()0-9]/g,'');return BAD.some(w=>s.includes(w))};
 const cid=(()=>{let c=store.get('cid','');if(!c){c=Math.random().toString(36).slice(2,12);store.set('cid',c)}return c})();
 const regionName=c=>{try{return c?new Intl.DisplayNames([getLang()],{type:'region'}).of(c):''}catch(e){return c||''}};
 let myCountry=null;
 async function country(){if(myCountry!==null)return myCountry;try{const r=await fetch('https://api.country.is/');myCountry=(await r.json()).country||''}catch(e){myCountry=''}return myCountry}
-async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,client:cid})});return r.json()}
+const AKEY=(()=>{try{return localStorage.getItem('masil.admin.akey')||''}catch(e){return ''}})(); // 관리자 페이지에 키를 넣은 브라우저만
+async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({session:SESSION||undefined,akey:AKEY||undefined,...body,client:cid})});return r.json()}
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
 const flag=c=>/^[A-Z]{2}$/.test(c||'')?`<img class="flag" src="https://flagcdn.com/w40/${c.toLowerCase()}.png" alt="" width="20" height="15" loading="lazy">`:'';
@@ -1050,8 +1055,11 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 render();
 
 // ── 데이터 불러오기 ──
-const get=p=>fetch(p).then(r=>r.ok?r.json():null).catch(()=>null);
-const [mk,wx,fe,ar,td,wp,cf,aq,lk,cp,pk,ft,wm]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json','data/camps.json','data/parking.json','data/festivals-tour.json','data/walks-manual.json'].map(get));
+// 파일마다 20초 제한 + 한 번 더 시도. 없는 파일(404)은 바로 건너뜀
+const get=(p,ms=20000)=>{const once=()=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(p,{signal:c.signal}).then(r=>r.ok?r.json():null).finally(()=>clearTimeout(t))};return once().catch(()=>once()).catch(()=>null)};
+// 화면에 바로 필요한 자료 먼저, 무거운 자료(지난 축제 기록·주차장·관광공사)는 뒤이어
+const later=Promise.all(['data/festival-archive.json','data/festival-links.json','data/parking.json','data/festivals-tour.json'].map(p=>get(p)));
+const [mk,wx,fe,td,wp,cf,aq,cp,wm]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/camps.json','data/walks-manual.json'].map(p=>get(p)));
 if(cf)CFG=cf;
 if(fcmReady()&&S.subs.size)loadFCM().catch(()=>{});
 if(aq?.regions)AIR=aq;
@@ -1064,8 +1072,14 @@ if(mk?.markets?.length){
  MARKETS=[...data,...MARKETS.filter(m=>!used.has(m.id))];SRC=mk;
 }
 if(wx?.regions)WX=wx;
-if(ar)ARCH=ar;
 if(fe?.items?.length){FEST=fe;EVENTS=fe.items.map(f=>({...f,id:'f'+hash(f.n+f.start)}))}
+if(cp?.camps?.length){const names=new Set(CAMPS.map(c=>c.n.replace(/\s/g,'')));CAMPS=[...CAMPS,...cp.camps.filter(c=>!names.has(c.n.replace(/\s/g,'')))];CAMPSRC=cp}
+norm(MARKETS);norm(EVENTS);norm(CAMPS);fillSgg();LOADING=false;
+if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
+loadComm();
+startMember();
+const [ar,lk,pk,ft]=await later;
+if(ar)ARCH=ar;
 // 관광공사 행사정보: 같은 축제(이름·기간 겹침)면 사진·외국어 이름 등만 보태고, 없던 행사는 새로 넣음
 if(ft?.items?.length){
  const byKey=new Map();if(EVENTS!==EV_SAMPLE)EVENTS.forEach(e=>{if(!e.key)return;if(!byKey.has(e.key))byKey.set(e.key,[]);byKey.get(e.key).push(e)});
@@ -1075,12 +1089,9 @@ if(ft?.items?.length){
   else add.push({...t,id:'f'+hash(t.n+t.start)})}
  EVENTS=EVENTS===EV_SAMPLE?add:[...EVENTS,...add];TOURSRC=ft;if(!FEST)FEST=ft}
 if(lk?.items)LINKS=lk.items;
-if(cp?.camps?.length){const names=new Set(CAMPS.map(c=>c.n.replace(/\s/g,'')));CAMPS=[...CAMPS,...cp.camps.filter(c=>!names.has(c.n.replace(/\s/g,'')))];CAMPSRC=cp}
 if(pk?.parking?.length)PARKING=pk.parking;
-norm(MARKETS);norm(EVENTS);norm(CAMPS);fillSgg();
+norm(EVENTS);
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
-loadComm();
-startMember();
 }
 </script>
 </body>

@@ -16,6 +16,9 @@
  *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 주민 확인 / 확인됨 / 반려 (반려는 앱에서 숨김)
  *  - 제보는 올리는 즉시 앱 목록에 추가됨. 다른 기기 2곳이 '저도 확인했어요'를 누르면 확인 대기 → 주민 확인(앱에서 '확인됨').
  *    누른 기기는 confirmers 칸에 기기 번호를 바꾼 값(해시)으로만 남김. 올린 사람 본인 기기는 확인할 수 없음.
+ *  - 닉네임: '닉네임' 탭이 주인 명부. 처음 쓴 사람이 주인(구글 로그인 시 계정 기준 u:, 아니면 기기 기준 c: — 둘 다 해시값만 저장).
+ *    다른 사람이 같은 닉네임(띄어쓰기·대소문자 무시)으로 글을 쓰면 막힘. 한 사람당 5개까지. 시트에서 행을 지우면 그 닉네임은 다시 비게 됨.
+ *    '동네마실·운영자·관리자' 등 예약어는 관리자 키가 저장된 기기(관리자 페이지에 키를 넣은 브라우저)에서만 쓸 수 있음.
  *  - 정보 수정 제보(사진으로 운영시간 등 알려 주기): '정보수정' 탭. 관리자 페이지에서 고친 내용을 적고 '반영'하면 앱에 바로 보입니다.
  *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
  *  - 금칙어: 기본 목록 + 관리자 페이지 '금칙어'에서 추가한 단어(스크립트 속성 BAD_EXTRA)
@@ -41,12 +44,14 @@ const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos',
 const DISCUSS_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'text', 'photos', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn', 'pwh'];
 const MEMBER_COLS = ['uid', 'ts', 'saved', 'sessions', 'last'];
 const SUB_COLS = ['id', 'ts', 'target', 'token'];
+const NICK_COLS = ['key', 'name', 'owner', 'ts'];
+const RESERVED_IN = ['동네마실', '운영자', '관리자', '운영진'], RESERVED_EQ = ['admin', 'administrator', 'manager', '매니저', '운영팀'];
 const SHEET = { review: '후기', place: '제보', fix: '정보수정', discuss: '토론' };
 const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
 
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['토론', DISCUSS_COLS], ['회원', MEMBER_COLS], ['구독', SUB_COLS]].forEach(([name, cols]) => {
+  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['토론', DISCUSS_COLS], ['회원', MEMBER_COLS], ['구독', SUB_COLS], ['닉네임', NICK_COLS]].forEach(([name, cols]) => {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }
     else { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; cols.forEach(c => { if (!head.includes(c)) sh.getRange(1, sh.getLastColumn() + 1).setValue(c); }); }
@@ -98,6 +103,7 @@ function doPost(e) {
   try {
     if (b.action === 'report') return report(b);
     if (b.action === 'confirm') return json(confirmPlace(b));
+    if (b.action === 'nick') return json(claimNick(b, clip(b.name, 20)));
     if (b.action === 'moderate') return moderate(b);
     if (['login', 'me', 'saveFav', 'logout', 'leave'].includes(b.action)) return json(member(b));
     if (b.action === 'subscribe') return json(subscribe(b));
@@ -107,6 +113,7 @@ function doPost(e) {
     const client = clip(b.client, 40);
     const cache = CacheService.getScriptCache();
     if (client && cache.get('rate:' + client)) return json({ ok: false, msg: '잠시 후에 다시 올려 주세요.' });
+    if (['review', 'place', 'fix', 'discuss'].includes(b.action)) { const nk = claimNick(b, clip(b.name, 20)); if (!nk.ok) return json(nk); }
     const res = b.action === 'review' ? addReview(b) : b.action === 'place' ? addPlace(b) : b.action === 'fix' ? addFix(b) : b.action === 'discuss' ? addDiscuss(b) : { ok: false, msg: '알 수 없는 요청' };
     if (res.ok) { if (client) cache.put('rate:' + client, '1', 30); cache.remove('list'); }
     return json(res);
@@ -274,6 +281,44 @@ function confirmPlace(b) {
     return { ok: true, msg: '확인했어요. 고마워요!', confirms: who.length };
   }
   return { ok: false, msg: '찾을 수 없어요.' };
+}
+
+// ── 닉네임 주인 명부 ──
+function nickKey(n) { return String(n || '').toLowerCase().replace(/[\s._\-·•ㆍ~!?]/g, ''); }
+// 글쓴이: 구글 로그인 중이면 계정(u:), 아니면 기기(c:). 둘 다 해시만.
+function ownerOf(b) {
+  let u = '';
+  if (b.session) {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('회원');
+    if (sh) { const th = sha(String(b.session)), data = sh.getDataRange().getValues(), head = data[0], uc = head.indexOf('uid'), sc = head.indexOf('sessions');
+      for (let i = 1; i < data.length; i++) if (String(data[i][sc]).split(',').includes(th)) { u = 'u:' + String(data[i][uc]).slice(0, 24); break; } }
+  }
+  const client = clip(b.client, 40);
+  return { u, c: client ? 'c:' + sha(client).slice(0, 16) : '' };
+}
+function claimNick(b, name) {
+  const key = nickKey(name);
+  if (!key) return { ok: false, msg: '닉네임을 적어 주세요.' };
+  const reserved = RESERVED_IN.some(w => key.includes(nickKey(w))) || RESERVED_EQ.includes(key);
+  if (reserved) return isAdmin(b.akey) ? { ok: true } : { ok: false, msg: '운영자용이라 쓸 수 없는 닉네임이에요. 다른 이름을 골라 주세요.' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('닉네임');
+  if (!sh) return { ok: true }; // setup 전에는 막지 않음
+  const o = ownerOf(b), mine = v => !!v && (v === o.u || v === o.c);
+  if (!o.u && !o.c) return { ok: false, msg: '잠시 후 다시 해 주세요.' };
+  const data = sh.getDataRange().getValues(), head = data[0], kc = head.indexOf('key'), oc = head.indexOf('owner');
+  let count = 0;
+  for (let i = 1; i < data.length; i++) {
+    const owner = String(data[i][oc]);
+    if (String(data[i][kc]) === key) {
+      if (!mine(owner)) return { ok: false, msg: '이미 다른 분이 쓰는 닉네임이에요. 다른 이름을 골라 주세요.' };
+      if (o.u && owner !== o.u) sh.getRange(i + 1, oc + 1).setValue(o.u); // 로그인하면 기기 → 계정으로 옮김(다른 기기에서도 내 닉네임)
+      return { ok: true };
+    }
+    if (mine(owner)) count++;
+  }
+  if (count >= 5) return { ok: false, msg: '닉네임은 한 사람당 5개까지 쓸 수 있어요. 쓰던 닉네임을 써 주세요.' };
+  append('닉네임', NICK_COLS, { key, name, owner: o.u || o.c, ts: new Date().toISOString() });
+  return { ok: true };
 }
 
 // ── 푸시 알림 (Firebase Cloud Messaging) ──
