@@ -88,6 +88,7 @@ function doGet(e) {
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, msg: '잘못된 요청' }); }
   if (b.website) return json({ ok: true }); // 봇 함정 칸
+  if (b.action === 'clientLog') { dbg('CLIENT: ' + clip(String(b.msg || ''), 300)); return json({ ok: true }); }
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (b.action === 'report') return report(b);

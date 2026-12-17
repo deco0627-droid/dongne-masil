@@ -5,10 +5,19 @@ importScripts('https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-com
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
-fetch('./data/config.json').then(r => r.json()).then(cfg => {
-  if (!cfg.firebase) return;
+const cfgReady = fetch('./data/config.json').then(r => r.json()).catch(() => null);
+const swLog = (cfg, m) => { if (cfg && cfg.reviewApi) return fetch(cfg.reviewApi, { method: 'POST', body: JSON.stringify({ action: 'clientLog', msg: m }) }).catch(() => {}); };
+
+// 진단용: Firebase 처리와 별개로, 브라우저가 push 이벤트 자체를 전달하는지 확인
+self.addEventListener('push', e => {
+  e.waitUntil(cfgReady.then(cfg => swLog(cfg, 'SW push 이벤트 수신, hasData=' + !!e.data)));
+});
+
+cfgReady.then(cfg => {
+  if (!cfg || !cfg.firebase) return;
   firebase.initializeApp(cfg.firebase);
   firebase.messaging().onBackgroundMessage(payload => {
+    swLog(cfg, 'SW onBackgroundMessage 실행됨');
     const n = payload.notification || {};
     self.registration.showNotification(n.title || '동네마실', {
       body: n.body || '',

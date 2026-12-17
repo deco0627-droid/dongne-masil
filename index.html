@@ -571,6 +571,7 @@ function accountBox(){
  return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 <b>이 기기 브라우저에만</b> 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span>${keep}<label class="agree"><input type="checkbox" id="loginAgree"> 위 내용과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요</label><div id="gbtn" class="dim"></div></div>`}
 // ── 토론방 푸시 알림 (Firebase Cloud Messaging) ──
 const fcmReady=()=>!!(CFG.firebase&&CFG.vapidKey&&CFG.reviewApi);
+const clientLog=m=>{try{fetch(CFG.reviewApi,{method:'POST',body:JSON.stringify({action:'clientLog',msg:m})}).catch(()=>{})}catch(e){}};
 let fcmP=null;
 function loadFCM(){if(!fcmReady())return Promise.reject();if(fcmP)return fcmP;fcmP=(async()=>{
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js');
@@ -578,7 +579,9 @@ function loadFCM(){if(!fcmReady())return Promise.reject();if(fcmP)return fcmP;fc
  const app=initializeApp(CFG.firebase);
  const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
  const messaging=msg.getMessaging(app);
+ clientLog('PAGE loadFCM 초기화 완료, onMessage 등록함');
  msg.onMessage(messaging,payload=>{ // 탭이 열려 있을 때는 서비스 워커가 아니라 여기로 와요
+  clientLog('PAGE onMessage 실행됨');
   const n=payload.notification||{};
   toast('🔔 '+(n.title||'동네마실')+(n.body?': '+n.body:'')); // 진단용: 시스템 알림이 안 떠도 이 토스트는 꼭 보여야 함
   if(Notification.permission!=='granted')return;
