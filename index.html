@@ -416,7 +416,7 @@ const opens=(m,d)=>{const x=d.getDate();return x!==31&&m.d.includes(x%10===0?10:
 const nextOpen=(m,n)=>{const r=[];for(let i=0;r.length<n&&i<60;i++){const d=addD(today,i);if(opens(m,d))r.push(d)}return r};
 const hash=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
 const S={q:'',region:store.get('region','all'),day:0,walkF:'all',evF:'all',saved:new Set(store.get('saved',[])),subs:new Set(store.get('subs',[]))};
-let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={},CAMPS=CAMPS_MANUAL,CAMPSRC=null,PARKING=[];
+let SRC=null,WX=null,FEST=null,TOURSRC=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={},CAMPS=CAMPS_MANUAL,CAMPSRC=null,PARKING=[];
 S.sgg='all';
 if(!SIDO.includes(S.region))S.region='all';
 $('#region').insertAdjacentHTML('beforeend',SIDO.map(n=>`<option>${n}</option>`).join(''));
@@ -499,7 +499,8 @@ const mItem=m=>`<div class="item km${m.user?' user':''}"><span class="ico">${esc
 const kmTxt=w=>w.km?(w.km>=1?w.km+'km':Math.round(w.km*1000)+'m'):'';
 const wItem=w=>{const sc=w.s==='실내'?null:weatherScore(wxOn(w.r,addD(today,S.day)),'walk');return `<div class="item kw${w.user?' user':''}"><span class="ico" style="font-size:${w.km?15:13}px">${w.km?kmTxt(w):esc(w.s)}</span><button data-open="${w.id}"><h3>${esc(w.n)}</h3><p>${esc(w.a)} · ${esc(w.s)}</p><div class="tags">${ub(w)}${w.wash?'<span class="tag">세족장</span>':''}${w.user?'':`<span class="tag${w.gov?' hot':''}">${w.gov?'지자체 공식':'출처 '+esc(w.src[0].t)}</span>`}${sc?`<span class="sc">${dot(sc)}맨발 ${sc.label}${why1(sc)}</span>`:''}</div></button>${heart(w.id)}</div>`};
 const evDate=e=>e.start?parse(e.start):addD(today,e.o);
-const eItem=e=>{const d=evDate(e),multi=e.end&&e.end!==e.start;return `<div class="item ke${e.user?' user':''}"><span class="ico" style="display:grid;line-height:1.1"><span style="font-size:13px">${d.getMonth()+1}월</span>${d.getDate()}</span><button data-open="${e.id}"><h3>${esc(e.n)}</h3><p>${multi?`~ ${esc(e.end.slice(5).replace('-','/'))} · `:''}${e.tm?esc(e.tm)+' · ':''}${esc(e.place)}</p><div class="tags">${ub(e)}${e.k&&!e.user?`<span class="tag">${esc(e.k)}</span>`:''}${ARCH[e.key]&&pastOf(e)?'<span class="tag hot">작년 기록 있음</span>':''}${e.kid?'<span class="tag">아이와 함께</span>':''}</div></button>${heart(e.id)}</div>`};
+const nm=x=>x['n_'+getLang()]||x.n;
+const eItem=e=>{const d=evDate(e),multi=e.end&&e.end!==e.start;return `<div class="item ke${e.user?' user':''}"><span class="ico" style="display:grid;line-height:1.1"><span style="font-size:13px">${d.getMonth()+1}월</span>${d.getDate()}</span><button data-open="${e.id}"><h3>${esc(nm(e))}</h3><p>${multi?`~ ${esc(e.end.slice(5).replace('-','/'))} · `:''}${e.tm?esc(e.tm)+' · ':''}${esc(e.place)}</p><div class="tags">${ub(e)}${e.k&&!e.user?`<span class="tag">${esc(e.k)}</span>`:''}${ARCH[e.key]&&pastOf(e)?'<span class="tag hot">작년 기록 있음</span>':''}${e.kid?'<span class="tag">아이와 함께</span>':''}</div></button>${heart(e.id)}</div>`};
 const dayStrip=kind=>{const sd=addD(today,S.day);return `<p class="ym">${sd.getFullYear()}년 ${sd.getMonth()+1}월 ${sd.getDate()}일 ${WD[sd.getDay()]}요일</p><div class="days" role="group" aria-label="날짜 선택">${[...Array(10)].map((_,i)=>{const d=addD(today,i),w=wxOn(S.region,d),sc=weatherScore(w,kind);return `<button data-day="${i}" aria-pressed="${S.day===i}" class="${d.getDay()===0?'sun':''}" aria-label="${md(d)}${sc?' 날씨 '+sc.label:''}">${i===0||d.getDate()===1?`<em>${d.getDate()===1&&d.getMonth()===0?d.getFullYear()+'.':''}${d.getMonth()+1}월</em>`:''}<span>${i===0?'오늘':i===1?'내일':WD[d.getDay()]}</span><b>${d.getDate()}</b>${w?skyIco(w.sky)+`<small class="tp">${Math.round(w.tmin)}°/${Math.round(w.tmax)}°</small>`:''}</button>`}).join('')}</div>`};
 const cIco=c=>c.photo?`<img class="ico" src="${esc(c.photo)}" alt="" loading="lazy" style="object-fit:cover">`:`<span class="ico">⛺</span>`;
 const cItem=c=>`<div class="item kc${c.user?' user':''}">${cIco(c)}<button data-open="${c.id}"><h3>${esc(c.n)}</h3><p>${esc(c.a)}</p><div class="tags">${ub(c)}${c.type&&!c.user?`<span class="tag">${esc(c.type)}</span>`:''}${c.fee?`<span class="tag hot">${esc(c.fee)}</span>`:''}</div></button>${heart(c.id)}</div>`;
@@ -601,7 +602,7 @@ function event(){
  const es=upcoming().filter(ok);
  return `<h2>축제·공연</h2><div class="chips" style="--k:var(--plum)">${F.map(([v,l])=>`<button data-evf="${v}" aria-pressed="${S.evF===v}">${l}</button>`).join('')}</div>
  <div class="list">${es.slice(0,80).map(eItem).join('')||'<p class="empty">조건에 맞는 행사가 없어요.</p>'}</div>
- ${proposeBtn('festival')}<p class="note">${FEST?`${esc(FEST.source)} · ${esc(FEST.updated)} 기준. 같은 축제의 지난 기록을 해마다 모아 보여 줘요.`:'아직 예시 행사예요. 공공데이터를 연결하면 전국 지자체 축제로 바뀌어요.'}</p>`;
+ ${proposeBtn('festival')}<p class="note">${FEST?`${esc(FEST.source)} · ${esc(FEST.updated)} 기준. 같은 축제의 지난 기록을 해마다 모아 보여 줘요.${TOURSRC&&TOURSRC!==FEST?' 한국관광공사 행사정보도 함께 보여 줘요.':''}`:'아직 예시 행사예요. 공공데이터를 연결하면 전국 지자체 축제로 바뀌어요.'}</p>`;
 }
 // ── 설정 (테마·닉네임·앱 설치) ──
 let THEME=store.get('theme','auto');
@@ -966,7 +967,9 @@ function openSheet(id){
   ${x.user?'':x.src?.length?`<h4>출처</h4><div class="src">${x.src.filter(s=>s.u).map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b><span>공공데이터에서 원본 자료를 볼 수 있어요</span></a>`).join('')}</div>`:''}
   <h4>방문 평가</h4>${evalBlock(x)}
   ${mapLinks(x)}`}
- else{const ed=evDate(x),p=pastOf(x);h=`<span class="kind" style="color:var(--plum)">${x.k?esc(x.k):'축제'}${x.org?' · '+esc(x.org):''}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.place)}</p>
+ else{const ed=evDate(x),p=pastOf(x);h=`<span class="kind" style="color:var(--plum)">${x.k?esc(x.k):'축제'}${x.org?' · '+esc(x.org):''}</span><h3>${esc(nm(x))}</h3><p style="margin:0;color:var(--sub)">${esc(x.place)}</p>
+  ${x.photo?`<img src="${esc(x.photo)}" alt="" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin:10px 0 0"><p class="note" style="margin:2px 0 0">사진: 한국관광공사 (공공누리 제1유형)</p>`:''}
+  ${x.fee?`<p class="note">요금: ${esc(x.fee)}</p>`:''}
   <div class="facts"><div><b>${ed.getMonth()+1}/${ed.getDate()}</b><span>${x.end&&x.end!==x.start?'~ '+esc(x.end.slice(5).replace('-','/')):WD[ed.getDay()]+'요일'}</span></div><div><b>${x.tm?esc(x.tm):'-'}</b><span>시간</span></div><div><b>${esc(x.r)}</b><span>지역</span></div></div>
   ${x.desc?`<h4>어떤 축제인가요</h4><p style="margin:0">${esc(x.desc)}</p>`:''}
   ${p?`<h4>작년엔 이랬어요</h4><div class="past"><b>${p.y}년 · ${esc(p.n)}</b><br>${esc(p.start)} ~ ${esc(p.end)} · ${esc(p.place)}${p.desc?`<br>${esc(p.desc)}`:''}</div>`:''}
@@ -1042,7 +1045,7 @@ render();
 
 // ── 데이터 불러오기 ──
 const get=p=>fetch(p).then(r=>r.ok?r.json():null).catch(()=>null);
-const [mk,wx,fe,ar,td,wp,cf,aq,lk,cp,pk]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json','data/camps.json','data/parking.json'].map(get));
+const [mk,wx,fe,ar,td,wp,cf,aq,lk,cp,pk,ft]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json','data/camps.json','data/parking.json','data/festivals-tour.json'].map(get));
 if(cf)CFG=cf;
 if(fcmReady()&&S.subs.size)loadFCM().catch(()=>{});
 if(aq?.regions)AIR=aq;
@@ -1056,6 +1059,14 @@ if(mk?.markets?.length){
 if(wx?.regions)WX=wx;
 if(ar)ARCH=ar;
 if(fe?.items?.length){FEST=fe;EVENTS=fe.items.map(f=>({...f,id:'f'+hash(f.n+f.start)}))}
+// 관광공사 행사정보: 같은 축제(이름·기간 겹침)면 사진·외국어 이름 등만 보태고, 없던 행사는 새로 넣음
+if(ft?.items?.length){
+ const byKey=new Map();if(EVENTS!==EV_SAMPLE)EVENTS.forEach(e=>{if(!e.key)return;if(!byKey.has(e.key))byKey.set(e.key,[]);byKey.get(e.key).push(e)});
+ const add=[];
+ for(const t of ft.items){const m=(byKey.get(t.key)||[]).find(e=>e.start<=t.end&&(e.end||e.start)>=t.start);
+  if(m){for(const k of ['photo','n_en','n_ja','n_zh','tm','fee','url','lat','lng','desc','tel'])if(t[k]&&!m[k])m[k]=t[k]}
+  else add.push({...t,id:'f'+hash(t.n+t.start)})}
+ EVENTS=EVENTS===EV_SAMPLE?add:[...EVENTS,...add];TOURSRC=ft;if(!FEST)FEST=ft}
 if(lk?.items)LINKS=lk.items;
 if(cp?.camps?.length){const names=new Set(CAMPS.map(c=>c.n.replace(/\s/g,'')));CAMPS=[...CAMPS,...cp.camps.filter(c=>!names.has(c.n.replace(/\s/g,'')))];CAMPSRC=cp}
 if(pk?.parking?.length)PARKING=pk.parking;
