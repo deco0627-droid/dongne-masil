@@ -952,6 +952,7 @@ function openSheet(id){
   <h4>방문 평가</h4>${evalBlock(x)}
   ${od?wxBlock(x.r,od,'out','장 구경'):''}${x.park?'':parkingBlock(x)}${mapLinks(x)}`}
  else if(id[0]==='w'){h=`<span class="kind" style="color:var(--soil)">맨발길 · ${esc(x.s)}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.a)}</p>
+  ${x.photo?`<img src="${esc(x.photo)}" alt="" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin:10px 0 0"><p class="note" style="margin:2px 0 0">사진: 한국관광공사 (공공누리 제1유형)</p>`:''}
   <div class="facts"><div><b>${kmTxt(x)||'-'}</b><span>길이</span></div><div><b>${x.wash?'있음':'확인 필요'}</b><span>세족장</span></div><div><b>${esc(x.s)}</b><span>바닥</span></div></div>
   <p style="margin:0">${esc(x.info)}</p>
   ${x.s==='실내'?'':wxBlock(x.r,d,'walk','맨발걷기')}
@@ -1045,11 +1046,12 @@ render();
 
 // ── 데이터 불러오기 ──
 const get=p=>fetch(p).then(r=>r.ok?r.json():null).catch(()=>null);
-const [mk,wx,fe,ar,td,wp,cf,aq,lk,cp,pk,ft]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json','data/camps.json','data/parking.json','data/festivals-tour.json'].map(get));
+const [mk,wx,fe,ar,td,wp,cf,aq,lk,cp,pk,ft,wm]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json','data/camps.json','data/parking.json','data/festivals-tour.json','data/walks-manual.json'].map(get));
 if(cf)CFG=cf;
 if(fcmReady()&&S.subs.size)loadFCM().catch(()=>{});
 if(aq?.regions)AIR=aq;
 if(td?.stations)TIDES=td;
+if(wm?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));for(const w of wm.walks)if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w);norm(WALKS)}
 if(wp?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));for(const w of wp.walks)if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w);norm(WALKS)}
 if(mk?.markets?.length){
  const hand=new Map();MARKETS.forEach(m=>{hand.set(m.n,m);if(m.al)hand.set(m.al,m)});const used=new Set();

@@ -54,5 +54,30 @@ for (const S of SOURCES) {
     ok++;
   } catch (e) { console.error(`${S.name} 실패:`, e.message); }
 }
+// 관광공사 관광지 중 맨발·황톳길 (국문 관광정보 서비스 KorService2 활용신청 필요, 실패하면 건너뜀)
+try {
+  const seen = new Set(out.walks.map(w => w.n.replace(/\s/g, '')));
+  let added = 0;
+  for (const keyword of ['맨발', '황톳길', '황토길', '맨발길']) {
+    const u = new URL('https://apis.data.go.kr/B551011/KorService2/searchKeyword2');
+    u.search = new URLSearchParams({ serviceKey: KEY, MobileOS: 'ETC', MobileApp: 'DongneMasil', _type: 'json', numOfRows: 100, pageNo: 1, arrange: 'A', keyword });
+    const txt = await (await fetch(u)).text();
+    let j; try { j = JSON.parse(txt); } catch { throw new Error('JSON 아님: ' + txt.slice(0, 160)); }
+    const body = (j.response || j).body; if (!body) throw new Error((j.response || j).header?.resultMsg || txt.slice(0, 160));
+    const raw = body.items?.item ?? body.items ?? []; const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    for (const it of items) {
+      const n = String(it.title || '').trim(), a = [it.addr1, it.addr2].filter(Boolean).join(' ').trim();
+      if (!n || !a || !/맨발|황톳|황토/.test(n) || !['12', '28'].includes(String(it.contenttypeid))) continue;
+      const k = n.replace(/\s/g, ''); if (seen.has(k)) continue; seen.add(k);
+      const w = coord({ id: 'wt' + hash(n + a), n, a, km: 0, s: soil(n), wash: false, info: '한국관광공사 관광정보에 등록된 맨발 명소예요.',
+        src: [{ t: '한국관광공사', u: 'https://korean.visitkorea.or.kr/search/search_list.do?keyword=' + encodeURIComponent(n) }] }, it.mapy, it.mapx);
+      const img = String(it.firstimage || '');
+      if (/^https?:\/\//.test(img) && it.cpyrhtDivCd === 'Type1') w.photo = img.replace(/^http:/, 'https:');
+      out.walks.push(w); added++;
+    }
+  }
+  console.log('한국관광공사 맨발 명소: ' + added + '곳');
+  if (added) ok++;
+} catch (e) { console.error('한국관광공사 검색 건너뜀:', e.message.slice(0, 160)); }
 if (!ok) process.exit(1);
 fs.writeFileSync(new URL('../data/walks-public.json', import.meta.url), JSON.stringify(out));

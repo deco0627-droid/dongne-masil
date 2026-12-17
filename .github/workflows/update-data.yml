@@ -44,6 +44,9 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/fetch-tour-festivals.mjs || echo "관광공사 행사 업데이트 실패, 기존 데이터 유지 (국문 관광정보 서비스 활용신청 필요)"
+      - name: 새 소식 후보 (뉴스, 하루 한 번)
+        if: github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch'
+        run: node scripts/fetch-news.mjs || echo "뉴스 후보 수집 실패, 기존 데이터 유지"
       - name: 물때 (하루 한 번)
         if: env.HAS_KEY == 'true' && (github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch')
         env:

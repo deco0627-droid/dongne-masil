@@ -72,6 +72,14 @@ textarea{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radiu
   <p class="note">날씨는 3시간마다, 축제는 매일 아침 GitHub Actions가 받아 옵니다. 저장소 Settings → Secrets → Actions 에 <b>DATA_GO_KR_KEY</b>(공공데이터포털 인증키)를 넣으면 시작됩니다.</p>
 </section>
 
+<section>
+  <h2>새 소식 후보 (뉴스)</h2>
+  <p class="note">매일 아침 뉴스에서 새로 생긴 맨발길·장터·축제 소식을 모아요. 기사를 열어 사실을 확인하고, 맨발길이면 <b>맨발길로 추가</b>를 눌러 앱에 올리세요. 올리려면 아래 <b>2. 저장소에 반영</b>의 계정·토큰이 필요해요. 설명은 기사 문장을 베끼지 말고 직접 짧게 써 주세요(저작권).</p>
+  <div class="chips" id="ntabs"></div>
+  <div id="nlist"></div>
+  <p class="msg" id="nmsg" role="status"></p>
+</section>
+
 
 
 <section>
@@ -241,6 +249,59 @@ $('#opsBody').addEventListener('click', async e => {
   if (!r.ok) { b.disabled = false; return $('#amsg').textContent = r.msg || '처리하지 못했어요.'; }
   loadMod();
 });
+
+// 새 소식 후보 (뉴스) → 확인 후 data/walks-manual.json 에 맨발길 추가
+const NK = { walk: '맨발길', market: '장터', festival: '축제' };
+let NEWS = [], NF = 'walk', NOPEN = '';
+const nhidden = new Set((() => { try { return JSON.parse(store.get('newsHidden') || '[]') } catch { return [] } })());
+const hashS = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+const nmsg = (t, cls = '') => { $('#nmsg').textContent = t; $('#nmsg').className = 'msg ' + cls; };
+function renderNews() {
+  const vis = NEWS.filter(x => !nhidden.has(x.id));
+  $('#ntabs').innerHTML = Object.entries(NK).map(([k, l]) => `<button role="tab" data-ntab="${k}" aria-selected="${k === NF}">${l}<b>${vis.filter(x => x.kind === k).length}</b></button>`).join('');
+  const list = vis.filter(x => x.kind === NF);
+  $('#nlist').innerHTML = list.map(x => `<div class="card"><h3>${esc(x.title)}${x.known ? '<span class="badge">앱에 이미 있을 수 있음</span>' : ''}</h3>
+    <p class="meta">${esc(x.date)} · ${esc(x.source || '')}</p>
+    <div class="row"><a href="${esc(x.link)}" target="_blank" rel="noopener"><button type="button">기사 보기</button></a>${x.kind === 'walk' ? `<button class="pri" data-nadd="${esc(x.id)}">맨발길로 추가</button>` : ''}<button data-nhide="${esc(x.id)}">숨기기</button></div>
+    ${NOPEN === x.id ? `<div class="grid" style="margin-top:10px">
+      <div><label for="w-n">이름</label><input id="w-n" placeholder="예: 장학리 철새도래지공원 황톳길"></div>
+      <div><label for="w-a">주소 (시도부터)</label><input id="w-a" placeholder="예: 강원 춘천시 장학리"></div>
+      <div><label for="w-s">바닥</label><select id="w-s">${['황토', '흙길', '숲길', '모래', '갯벌', '실내', '마사토'].map(s => `<option>${s}</option>`).join('')}</select></div>
+      <div><label for="w-km">길이 (km, 모르면 비움)</label><input id="w-km" inputmode="decimal" placeholder="예: 0.16"></div></div>
+      <label><input type="checkbox" id="w-wash" style="width:auto"> 세족장 있음</label>
+      <label for="w-info">설명 (직접 짧게)</label><input id="w-info" maxlength="200" placeholder="예: 철새도래지 공원 안 160m 황톳길. 2026년 12월 준공.">
+      <div class="row"><button class="pri" data-nsave="${esc(x.id)}">앱에 올리기</button><button data-nadd="">취소</button></div>` : ''}</div>`).join('') || '<p class="note">새 소식이 없어요.</p>';
+}
+async function repoJSON(path) {
+  const o = $('#owner').value.trim(), r = $('#repo').value.trim(), br = $('#branch').value.trim(), t = $('#token').value.trim();
+  const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}/contents/${path}?ref=${encodeURIComponent(br)}`, { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  const b = atob((await res.json()).content.replace(/\n/g, ''));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+}
+$('#nlist').addEventListener('click', async e => {
+  const h = e.target.closest('[data-nhide]'); if (h) { nhidden.add(h.dataset.nhide); store.set('newsHidden', JSON.stringify([...nhidden].slice(-1000))); return renderNews(); }
+  const a = e.target.closest('[data-nadd]'); if (a) { NOPEN = a.dataset.nadd; renderNews(); return $('#w-n')?.focus(); }
+  const s = e.target.closest('[data-nsave]'); if (!s) return;
+  const x = NEWS.find(n => n.id === s.dataset.nsave), n = $('#w-n').value.trim(), addr = $('#w-a').value.trim();
+  if (!n || !addr) return nmsg('이름과 주소를 적어 주세요.', 'bad');
+  if (!$('#owner').value.trim() || !$('#token').value.trim()) return nmsg('아래 2번의 계정과 토큰을 넣어 주세요.', 'bad');
+  s.disabled = true; nmsg('올리는 중…');
+  try {
+    const cur = (await repoJSON('data/walks-manual.json')) || { source: '관리자 추가 (뉴스 확인)', walks: [] };
+    if (cur.walks.some(w => w.n.replace(/\s/g, '') === n.replace(/\s/g, ''))) throw new Error('이미 같은 이름이 있어요');
+    const km = parseFloat($('#w-km').value) || 0;
+    cur.walks.push({ id: 'wm' + hashS(n + addr), n, a: addr, km, s: $('#w-s').value, wash: $('#w-wash').checked, info: $('#w-info').value.trim(),
+      src: [{ t: x.source || '기사', u: x.link }], added: new Date().toISOString().slice(0, 10) });
+    cur.updated = new Date().toISOString().slice(0, 10);
+    await put('data/walks-manual.json', cur);
+    nhidden.add(x.id); store.set('newsHidden', JSON.stringify([...nhidden].slice(-1000))); NOPEN = '';
+    nmsg(`'${n}'을(를) 올렸어요. 1~2분 뒤 앱에 나타나요.`, 'ok'); renderNews();
+  } catch (err) { s.disabled = false; nmsg('실패: ' + err.message, 'bad'); }
+});
+$('#ntabs').addEventListener('click', e => { const t = e.target.closest('[data-ntab]'); if (t) { NF = t.dataset.ntab; NOPEN = ''; renderNews(); } });
+getJSON('data/news-candidates.json').then(j => { NEWS = j?.items || []; renderNews(); });
 
 // 상태
 const [mk, fe, we] = await Promise.all(['data/markets.json', 'data/festivals.json', 'data/weather.json'].map(getJSON));
