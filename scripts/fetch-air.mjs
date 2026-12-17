@@ -76,5 +76,34 @@ try {
   if (ok) { got++; console.log('자외선', ok + '개 시도'); }
 } catch (e) { console.error('자외선 실패:', e.message); }
 
+// 3) 시도별 실시간 평균 미세먼지 수치(㎍/㎥) — 오늘 기준. 1)과 같은 서비스(B552584)라 별도 활용신청 불필요
+const RT_SIDO = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주', '세종'];
+const avg = arr => { const n = arr.filter(Number.isFinite); return n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length) : null; };
+try {
+  const today = isoDay(kst);
+  const bucket = {};
+  for (const sido of RT_SIDO) {
+    const appSido = (sido === '전남' || sido === '광주') ? '전남·광주' : sido;
+    bucket[appSido] ??= { pm10: [], pm25: [] };
+    try {
+      const u = new URL('https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty');
+      u.search = new URLSearchParams({ serviceKey: KEY, returnType: 'json', numOfRows: 100, pageNo: 1, sidoName: sido, ver: '1.3' });
+      const items = itemsOf(await getJSON(u));
+      for (const it of items) {
+        const v10 = parseFloat(it.pm10Value), v25 = parseFloat(it.pm25Value);
+        if (Number.isFinite(v10)) bucket[appSido].pm10.push(v10);
+        if (Number.isFinite(v25)) bucket[appSido].pm25.push(v25);
+      }
+    } catch (e) { console.warn(sido, '실시간 수치 실패:', e.message); }
+  }
+  let okv = 0;
+  for (const [appSido, b] of Object.entries(bucket)) {
+    const p10 = avg(b.pm10), p25 = avg(b.pm25);
+    if (p10 != null) { put(appSido, today, 'pm10v', p10); okv++; }
+    if (p25 != null) put(appSido, today, 'pm25v', p25);
+  }
+  if (okv) { got++; console.log('실시간 수치', okv + '개 지역'); }
+} catch (e) { console.error('실시간 수치 실패:', e.message); }
+
 if (!got) process.exit(1);
 fs.writeFileSync(new URL('../data/air.json', import.meta.url), JSON.stringify(out));
