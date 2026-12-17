@@ -1,0 +1,22 @@
+Copyright (c) 2026 동네마실 운영자. All rights reserved.
+
+동네마실(https://deco0627-droid.github.io/dongne-masil/)의 소스 코드, 화면 디자인, 그림(캐릭터·장터 일러스트·로고),
+문구, 데이터 가공 방식과 편집 구성에 대한 저작권은 동네마실 운영자에게 있습니다.
+
+이 저장소는 서비스 운영을 위해 공개되어 있을 뿐, 오픈소스 라이선스로 배포하는 것이 아닙니다.
+운영자의 서면 허락 없이 전체 또는 일부를 복제·수정·배포하거나, 같은(또는 비슷한) 서비스를 만드는 데
+쓰거나, 상업적으로 이용할 수 없습니다. 문의는 서비스의 개인정보 처리방침 페이지에 적힌 연락처로 해 주세요.
+
+예외 — 운영자의 저작물이 아닌 것
+- 공공데이터(전국전통시장표준데이터, 전국문화축제표준데이터, 지자체 맨발길 자료, 고캠핑, 한국관광공사 TourAPI,
+  기상청·에어코리아·국립해양조사원 자료 등)는 각 제공 기관의 이용 조건(공공누리 등)을 따릅니다.
+- 한국관광공사 사진은 공공누리 제1유형(출처표시) 조건으로 표시합니다.
+- 기사 링크와 인용은 각 언론사에 권리가 있습니다.
+- 사용자가 올린 후기·제보·사진의 권리는 올린 사람에게 있으며, 서비스 안 표시에 필요한 범위에서만 씁니다.
+
+---
+
+Copyright (c) 2026 Dongne Masil operator. All rights reserved.
+This repository is public for hosting purposes only and is NOT open source. No permission is granted to copy,
+modify, distribute, or use any part of it (code, design, illustrations, text) without prior written consent.
+Public data included here remains under the terms of its original providers.

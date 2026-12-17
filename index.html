@@ -1,9 +1,12 @@
 <!DOCTYPE html>
+<!-- © 2026 동네마실 운영자. All rights reserved. 무단 복제·배포·상업적 이용 금지 (LICENSE 참고) -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>동네마실</title>
+<meta name="author" content="동네마실 운영자">
+<meta name="copyright" content="© 2026 동네마실 운영자. All rights reserved.">
 <meta name="claude:search" content="동네마실은 전국 5일장 장날 달력, 맨발걷기 황톳길 안내, 캠핑장 정보, 지역 축제와 공연 정보를 날씨와 함께 보여 주는 모바일 생활 앱입니다. 날짜를 고르면 그날 열리는 장과 나들이·맨발걷기 날씨 점수를 보고, 출처가 달린 황톳길 정보와 작년 축제 기록을 확인하며, 글램핑·카라반·일반야영장 등 캠핑장 정보를 살펴보고, 카카오맵·네이버지도·구글지도로 길을 찾고, 갯벌·해변 맨발길의 이달 물때표와 간조·만조 시각을 볼 수 있습니다. 지역은 시도와 시·군·구로 고를 수 있습니다. 감빛 주황의 친근한 동네 앱 화면에 하단 탭, 카드 목록, 상세 시트가 있습니다.">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#e5582e">
@@ -679,6 +682,7 @@ function settingsBox(){
   ${fcmReady()?`<div class="setrow"><span>아침 날씨 요약 알림${digestOn?` <small style="color:var(--sub)">· ${esc(store.get('digestTarget','').slice(7))}</small>`:''}</span><button data-digest="1">${digestOn?'끄기':'매일 아침 받기'}</button></div>`:''}
   ${isStandalone()?'':`<div class="setrow"><span>앱으로 설치</span><button data-install="1">${isIOS()?'설치 방법 보기':'홈 화면에 추가'}</button></div>`}
   <a href="privacy.html">개인정보 처리방침</a>
+  <p class="note" style="margin:10px 0 0">© 2026 동네마실 · 만든 사람: 동네마실 운영자<br>서비스 화면·그림·문구의 무단 복제와 배포를 금지해요. 공공데이터는 각 기관의 이용 조건을 따라요.</p>
  </div>`;
 }
 const subKind=id=>id[0]==='m'?'장날':id[0]==='w'?'맨발길':id[0]==='c'?'캠핑장':'축제';
