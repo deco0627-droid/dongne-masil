@@ -540,7 +540,7 @@ function tidePanel(coast,title,code){
 }
 function home(){
  const d=addD(today,S.day),ms=marketsOn(d),w=wxOn(S.region,d);
- const ev=upcoming().slice(0,3),ws=WALKS.filter(inR),cps=CAMPS.filter(inR);
+ const up=upcoming(),ev=[...up.filter(e=>!e.show),...up.filter(e=>e.show)].slice(0,3),ws=WALKS.filter(inR),cps=CAMPS.filter(inR);
  const skin='#f6cfa6',face=`<path d="M41 44q3-3 6 0M53 44q3-3 6 0" stroke="#3a2416" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="39" cy="50" r="3" fill="#f2918a" opacity=".8"/><circle cx="61" cy="50" r="3" fill="#f2918a" opacity=".8"/>`;
  const stall=`<g transform="translate(20 30)"><rect x="8" y="40" width="4" height="70" fill="#7a3a1f"/><rect x="88" y="40" width="4" height="70" fill="#7a3a1f"/><path d="M0 40L14 6h72l14 34z" fill="#fff"/>${[0,1,2,3].map(j=>`<path d="M${14+j*25} 6h9l-3.5 34h-14z" fill="#2f6b4f"/>`).join('')}<rect x="27" y="13" width="46" height="22" rx="11" fill="#fff" stroke="#2f6b4f" stroke-width="2"/><text x="50" y="30" text-anchor="middle" font-family="Jua,sans-serif" font-size="17" fill="#c9431d" letter-spacing="1">장터</text><path class="an awn" d="M0 40q12.5 10 25 0t25 0 25 0 25 0" fill="#2f6b4f"/><rect x="6" y="84" width="88" height="26" rx="3" fill="#8a4a26"/><circle class="an fruit" cx="26" cy="80" r="8" fill="#f6a14a"/><circle class="an fruit" style="animation-delay:.25s" cx="44" cy="80" r="8" fill="#e88a2e"/><circle class="an fruit" style="animation-delay:.5s" cx="62" cy="80" r="8" fill="#f6a14a"/><rect x="72" y="72" width="16" height="12" rx="2" fill="#f3e2c3"/><path d="M74 72l6-8 6 8" stroke="#2f6b4f" stroke-width="2" fill="none"/></g>`;
  const walker=`<g transform="translate(150 0)"><ellipse cx="50" cy="118" rx="50" ry="7" fill="#c8743f"/>${[[26,116],[16,119],[6,116]].map(([a,b],i)=>`<ellipse class="step" style="animation-delay:${i*.3}s" cx="${a}" cy="${b}" rx="3" ry="1.8" fill="#8a4a26"/>`).join('')}<g class="an bob">
@@ -604,13 +604,13 @@ function upcoming(){
  return EVENTS.filter(e=>inR(e)&&(!e.end||e.end>=t)).sort((a,b)=>evDate(a)-evDate(b));
 }
 function event(){
- const F=[['all','전체'],['month','30일 안'],['wkend','이번 주말'],['past','작년 기록 있음']];
+ const F=[['all','전체'],['fest','축제'],['show','공연'],['month','30일 안'],['wkend','이번 주말'],['past','작년 기록 있음']];
  const sat=addD(today,(6-today.getDay()+7)%7),sun=addD(sat,1);
- const ok=e=>{const d=evDate(e),end=e.end?parse(e.end):d;return S.evF==='all'||(S.evF==='month'&&d<=addD(today,30))||(S.evF==='wkend'&&d<=sun&&end>=sat)||(S.evF==='past'&&!!pastOf(e))};
+ const ok=e=>{const d=evDate(e),end=e.end?parse(e.end):d;return S.evF==='all'||(S.evF==='fest'&&!e.show)||(S.evF==='show'&&!!e.show)||(S.evF==='month'&&d<=addD(today,30))||(S.evF==='wkend'&&d<=sun&&end>=sat)||(S.evF==='past'&&!!pastOf(e))};
  const es=upcoming().filter(ok);
  return `<h2>축제·공연</h2><div class="chips" style="--k:var(--plum)">${F.map(([v,l])=>`<button data-evf="${v}" aria-pressed="${S.evF===v}">${l}</button>`).join('')}</div>
  <div class="list">${es.slice(0,80).map(eItem).join('')||'<p class="empty">조건에 맞는 행사가 없어요.</p>'}</div>
- ${proposeBtn('festival')}<p class="note">${FEST?`${esc(FEST.source)} · ${esc(FEST.updated)} 기준. 같은 축제의 지난 기록을 해마다 모아 보여 줘요.${TOURSRC&&TOURSRC!==FEST?' 한국관광공사 행사정보도 함께 보여 줘요.':''}`:'아직 예시 행사예요. 공공데이터를 연결하면 전국 지자체 축제로 바뀌어요.'}</p>`;
+ ${proposeBtn('festival')}<p class="note">${FEST?`${esc(FEST.source)} · ${esc(FEST.updated)} 기준. 같은 축제의 지난 기록을 해마다 모아 보여 줘요.${TOURSRC&&TOURSRC!==FEST?' 한국관광공사 행사정보도 함께 보여 줘요.':''}${PERFSRC?' 공연: 공연예술통합전산망(KOPIS).':''}`:'아직 예시 행사예요. 공공데이터를 연결하면 전국 지자체 축제로 바뀌어요.'}</p>`;
 }
 // ── 설정 (테마·닉네임·앱 설치) ──
 let THEME=store.get('theme','auto');
@@ -760,7 +760,7 @@ async function toggleSub(id){
  }catch(e){toast('알림을 설정하지 못했어요');syncSaved()}
 }
 // ── 후기·제보 ──
-let LOADING=true;let CFG={},COMM={reviews:[],places:[],fixes:[],discussions:[]};
+let LOADING=true,PERFSRC=null,REFSRC=[];let CFG={},COMM={reviews:[],places:[],fixes:[],discussions:[]};
 const BAD=['시발','씨발','씨빨','시빨','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','븅신','개새','새끼','좆','존나','졸라','지랄','ㅈㄹ','염병','엿먹','꺼져','닥쳐','미친놈','미친년','또라이','찐따','애미','느금','니미','fuck','shit','bitch','asshole'];
 const badWord=t=>{const s=String(t).toLowerCase().replace(/[\s.\-_*~!@#$%^&()0-9]/g,'');return BAD.some(w=>s.includes(w))};
 const cid=(()=>{let c=store.get('cid','');if(!c){c=Math.random().toString(36).slice(2,12);store.set('cid',c)}return c})();
@@ -991,11 +991,12 @@ function openSheet(id){
   ${x.photo?`<img src="${esc(x.photo)}" alt="" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin:10px 0 0"><p class="note" style="margin:2px 0 0">사진: 한국관광공사 (공공누리 제1유형)</p>`:''}
   ${x.fee?`<p class="note">요금: ${esc(x.fee)}</p>`:''}
   <div class="facts"><div><b>${ed.getMonth()+1}/${ed.getDate()}</b><span>${x.end&&x.end!==x.start?'~ '+esc(x.end.slice(5).replace('-','/')):WD[ed.getDay()]+'요일'}</span></div><div><b>${x.tm?esc(x.tm):'-'}</b><span>시간</span></div><div><b>${esc(x.r)}</b><span>지역</span></div></div>
+  ${x.show?`<h4>공연 정보</h4><div class="past">${[x.age&&'관람 연령: '+esc(x.age),x.run&&'공연 시간: '+esc(x.run),x.cast&&'출연: '+esc(x.cast)].filter(Boolean).join('<br>')||'자세한 내용은 아래 공연 정보에서 확인하세요.'}</div>`:''}
   ${x.desc?`<h4>어떤 축제인가요</h4><p style="margin:0">${esc(x.desc)}</p>`:''}
   ${p?`<h4>작년엔 이랬어요</h4><div class="past"><b>${p.y}년 · ${esc(p.n)}</b><br>${esc(p.start)} ~ ${esc(p.end)} · ${esc(p.place)}${p.desc?`<br>${esc(p.desc)}`:''}</div>`:''}
   <h4>방문 평가</h4>${evalBlock(x)}
   ${x.indoor?'':wxBlock(x.r,ed>=today?ed:today,'out','야외 축제')}
-  ${x.url?`<p style="margin:12px 0 0"><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--plum);font-weight:700">공식 홈페이지</a></p>`:''}
+  ${x.url?`<p style="margin:12px 0 0"><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--plum);font-weight:700">${x.show?'공연 정보·예매 안내 (KOPIS)':'공식 홈페이지'}</a></p>`:''}
   ${x.key?linksBlock(x.key):''}
   ${x.place?mapLinks({n:x.place,a:x.a,lat:x.lat,lng:x.lng}):''}`}
  if(getLang()!=='ko'){const trTxt=[x.n,x.a||x.place||'',x.info||x.desc||'',(x.t||[]).join(', ')].filter(Boolean).join('\n');h=h.replace('</h3>',`</h3><a class="trlink" data-noi18n href="${esc(translateUrl(trTxt))}" target="_blank" rel="noopener">🌐 ${esc(TRLABEL[getLang()]||'')}</a>`)}
@@ -1070,14 +1071,16 @@ render();
 // 파일마다 20초 제한 + 한 번 더 시도. 없는 파일(404)은 바로 건너뜀
 const get=(p,ms=20000)=>{const once=()=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(p,{signal:c.signal}).then(r=>r.ok?r.json():null).finally(()=>clearTimeout(t))};return once().catch(()=>once()).catch(()=>null)};
 // 화면에 바로 필요한 자료 먼저, 무거운 자료(지난 축제 기록·주차장·관광공사)는 뒤이어
-const later=Promise.all(['data/festival-archive.json','data/festival-links.json','data/parking.json','data/festivals-tour.json'].map(p=>get(p)));
+const later=Promise.all(['data/festival-archive.json','data/festival-links.json','data/parking.json','data/festivals-tour.json','data/performances.json'].map(p=>get(p)));
 const [mk,wx,fe,td,wp,cf,aq,cp,wm]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/camps.json','data/walks-manual.json'].map(p=>get(p)));
 if(cf)CFG=cf;
 if(fcmReady()&&S.subs.size)loadFCM().catch(()=>{});
 if(aq?.regions)AIR=aq;
 if(td?.stations)TIDES=td;
-if(wm?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));for(const w of wm.walks)if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w);norm(WALKS)}
-if(wp?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));for(const w of wp.walks)if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w);norm(WALKS)}
+if(wm?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));
+ for(const w of wm.walks){if(w.ref)continue;if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w)}norm(WALKS);REFSRC=wm.walks.filter(w=>w.ref)}
+const addRefs=()=>{for(const r of REFSRC){const t=WALKS.find(w=>w.id===r.ref);if(!t)continue;t.src=t.src||[];for(const q of r.src||[])if(!t.src.some(o=>o.u===q.u))t.src.push(q)}};addRefs();
+if(wp?.walks?.length){const names=new Set(WALKS.map(w=>w.n.replace(/\s/g,'')));for(const w of wp.walks)if(!names.has(w.n.replace(/\s/g,'')))WALKS.push(w);norm(WALKS);addRefs()}
 if(mk?.markets?.length){
  const hand=new Map();MARKETS.forEach(m=>{hand.set(m.n,m);if(m.al)hand.set(m.al,m)});const used=new Set();
  const data=mk.markets.map(m=>{const h=hand.get(m.n);if(h){used.add(h.id);return {...m,n:h.n,al:h.al||m.n,id:h.id,t:h.t}}return {...m,id:'mx'+hash(m.n+m.a)}});
@@ -1090,7 +1093,7 @@ norm(MARKETS);norm(EVENTS);norm(CAMPS);fillSgg();LOADING=false;
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
 loadComm();
 startMember();
-const [ar,lk,pk,ft]=await later;
+const [ar,lk,pk,ft,pf]=await later;
 if(ar)ARCH=ar;
 // 관광공사 행사정보: 같은 축제(이름·기간 겹침)면 사진·외국어 이름 등만 보태고, 없던 행사는 새로 넣음
 if(ft?.items?.length){
@@ -1102,6 +1105,8 @@ if(ft?.items?.length){
  EVENTS=EVENTS===EV_SAMPLE?add:[...EVENTS,...add];TOURSRC=ft;if(!FEST)FEST=ft}
 if(lk?.items)LINKS=lk.items;
 if(pk?.parking?.length)PARKING=pk.parking;
+// 공연(KOPIS): 실내 공연이라 날씨 점수 없이, 원문 링크만
+if(pf?.items?.length){const add=pf.items.map(p=>({...p,id:'p'+p.cid,indoor:true}));EVENTS=EVENTS===EV_SAMPLE?add:[...EVENTS.filter(e=>!e.show),...add];PERFSRC=pf}
 norm(EVENTS);
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
 }

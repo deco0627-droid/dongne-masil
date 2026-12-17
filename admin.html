@@ -253,6 +253,18 @@ $('#opsBody').addEventListener('click', async e => {
 // 새 소식 후보 (뉴스) → 확인 후 data/walks-manual.json 에 맨발길 추가
 const NK = { walk: '맨발길', market: '장터', festival: '축제' };
 let NEWS = [], NF = 'walk', NOPEN = '';
+// 이미 앱에 있는 맨발길 (내장 목록 + 공공데이터 + 관리자 추가). 이름 핵심어로 비교: '대전 계족산 황톳길' = '계족산 황토길'
+const wcore = n => { let s = String(n || '').replace(/\(.*?\)|[\s·.,]/g, ''); for (let i = 0; i < 3; i++) s = s.replace(/(맨발걷기길|맨발걷기|황토맨발길|맨발흙길|맨발길|황톳길|황토길|흙길|산책로|숲길|둘레길|공원|맨발)$/, ''); return s; };
+let KNOWN_W = [];
+async function loadKnownWalks() {
+  const html = await fetch('index.html?t=' + Date.now()).then(r => r.text()).catch(() => '');
+  const built = [...html.matchAll(/\{id:'(w\d+)',n:'([^']+)',r:'[^']*',a:'([^']*)'/g)].map(m => ({ id: m[1], n: m[2], a: m[3] }));
+  const pub = ((await getJSON('data/walks-public.json'))?.walks || []).map(w => ({ id: w.id, n: w.n, a: w.a }));
+  const man = ((await getJSON('data/walks-manual.json'))?.walks || []).filter(w => !w.ref).map(w => ({ id: w.id, n: w.n, a: w.a }));
+  KNOWN_W = [...built, ...pub, ...man].map(w => ({ ...w, c: wcore(w.n) })).filter(w => w.c.length >= 2);
+}
+const similarWalks = n => { const c = wcore(n); if (c.length < 2) return []; return KNOWN_W.filter(w => w.c === c || (Math.min(c.length, w.c.length) >= 3 && (c.includes(w.c) || w.c.includes(c)))); };
+const inTitle = t => { const s = String(t).replace(/\s/g, ''); return KNOWN_W.filter(w => w.c.length >= 3 && s.includes(w.c)).slice(0, 2); };
 const nhidden = new Set((() => { try { return JSON.parse(store.get('newsHidden') || '[]') } catch { return [] } })());
 const hashS = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
 const nmsg = (t, cls = '') => { $('#nmsg').textContent = t; $('#nmsg').className = 'msg ' + cls; };
@@ -260,7 +272,7 @@ function renderNews() {
   const vis = NEWS.filter(x => !nhidden.has(x.id));
   $('#ntabs').innerHTML = Object.entries(NK).map(([k, l]) => `<button role="tab" data-ntab="${k}" aria-selected="${k === NF}">${l}<b>${vis.filter(x => x.kind === k).length}</b></button>`).join('');
   const list = vis.filter(x => x.kind === NF);
-  $('#nlist').innerHTML = list.map(x => `<div class="card"><h3>${esc(x.title)}${x.known ? '<span class="badge">앱에 이미 있을 수 있음</span>' : ''}</h3>
+  $('#nlist').innerHTML = list.map(x => `<div class="card"><h3>${esc(x.title)}${(() => { const k = x.kind === 'walk' ? inTitle(x.title) : []; return k.length ? `<span class="badge">앱에 이미 있음: ${esc(k.map(w => w.n).join(', '))}</span>` : x.known ? '<span class="badge">앱에 이미 있을 수 있음</span>' : ''; })()}</h3>
     <p class="meta">${esc(x.date)} · ${esc(x.source || '')}</p>
     <div class="row"><a href="${esc(x.link)}" target="_blank" rel="noopener"><button type="button">기사 보기</button></a>${x.kind === 'walk' ? `<button class="pri" data-nadd="${esc(x.id)}">맨발길로 추가</button>` : ''}<button data-nhide="${esc(x.id)}">숨기기</button></div>
     ${NOPEN === x.id ? `<div class="grid" style="margin-top:10px">
@@ -270,6 +282,7 @@ function renderNews() {
       <div><label for="w-km">길이 (km, 모르면 비움)</label><input id="w-km" inputmode="decimal" placeholder="예: 0.16"></div></div>
       <label><input type="checkbox" id="w-wash" style="width:auto"> 세족장 있음</label>
       <label for="w-info">설명 (직접 짧게)</label><input id="w-info" maxlength="200" placeholder="예: 철새도래지 공원 안 160m 황톳길. 2026년 12월 준공.">
+      <div id="w-dup"></div>
       <div class="row"><button class="pri" data-nsave="${esc(x.id)}">앱에 올리기</button><button data-nadd="">취소</button></div>` : ''}</div>`).join('') || '<p class="note">새 소식이 없어요.</p>';
 }
 async function repoJSON(path) {
@@ -283,9 +296,32 @@ async function repoJSON(path) {
 $('#nlist').addEventListener('click', async e => {
   const h = e.target.closest('[data-nhide]'); if (h) { nhidden.add(h.dataset.nhide); store.set('newsHidden', JSON.stringify([...nhidden].slice(-1000))); return renderNews(); }
   const a = e.target.closest('[data-nadd]'); if (a) { NOPEN = a.dataset.nadd; renderNews(); return $('#w-n')?.focus(); }
+  const rf = e.target.closest('[data-nref]');
+  if (rf) { // 기존 장소에 기사 출처만 덧붙이기
+    const x = NEWS.find(n => n.id === rf.dataset.news), w = KNOWN_W.find(k => k.id === rf.dataset.nref); if (!x || !w) return;
+    if (!$('#owner').value.trim() || !$('#token').value.trim()) return nmsg('아래 2번의 계정과 토큰을 넣어 주세요.', 'bad');
+    rf.disabled = true; nmsg('덧붙이는 중…');
+    try {
+      const cur = (await repoJSON('data/walks-manual.json')) || { source: '관리자 추가 (뉴스 확인)', walks: [] };
+      if (!cur.walks.some(v => v.ref === w.id && (v.src || []).some(q => q.u === x.link)))
+        cur.walks.push({ id: 'wr' + hashS(w.id + x.link), ref: w.id, n: w.n, src: [{ t: x.source || '기사', u: x.link }], added: new Date().toISOString().slice(0, 10) });
+      cur.updated = new Date().toISOString().slice(0, 10);
+      await put('data/walks-manual.json', cur);
+      nhidden.add(x.id); store.set('newsHidden', JSON.stringify([...nhidden].slice(-1000))); NOPEN = '';
+      nmsg(`'${w.n}'에 기사를 출처로 덧붙였어요. 1~2분 뒤 앱에 반영돼요.`, 'ok'); renderNews();
+    } catch (err) { rf.disabled = false; nmsg('덧붙이지 못했어요: ' + err.message, 'bad'); }
+    return;
+  }
   const s = e.target.closest('[data-nsave]'); if (!s) return;
   const x = NEWS.find(n => n.id === s.dataset.nsave), n = $('#w-n').value.trim(), addr = $('#w-a').value.trim();
   if (!n || !addr) return nmsg('이름과 주소를 적어 주세요.', 'bad');
+  const dup = s.dataset.force ? [] : similarWalks(n);
+  if (dup.length) {
+    $('#w-dup').innerHTML = `<div class="card" style="border-color:#e0a23a"><b>비슷한 곳이 이미 앱에 있어요.</b> 같은 곳이면 새로 만들지 말고 기사만 덧붙이세요.
+      ${dup.slice(0, 3).map(w => `<div class="row" style="margin-top:6px"><button class="pri" data-nref="${esc(w.id)}" data-news="${esc(x.id)}">기존 '${esc(w.n)}'에 이 기사 덧붙이기</button><span class="meta">${esc(w.a || '')}</span></div>`).join('')}
+      <div class="row" style="margin-top:6px"><button data-nsave="${esc(x.id)}" data-force="1">다른 곳이에요 — 그래도 새로 추가</button></div></div>`;
+    return nmsg('같은 곳인지 확인해 주세요.', 'bad');
+  }
   if (!$('#owner').value.trim() || !$('#token').value.trim()) return nmsg('아래 2번의 계정과 토큰을 넣어 주세요.', 'bad');
   s.disabled = true; nmsg('올리는 중…');
   try {
@@ -301,7 +337,7 @@ $('#nlist').addEventListener('click', async e => {
   } catch (err) { s.disabled = false; nmsg('실패: ' + err.message, 'bad'); }
 });
 $('#ntabs').addEventListener('click', e => { const t = e.target.closest('[data-ntab]'); if (t) { NF = t.dataset.ntab; NOPEN = ''; renderNews(); } });
-getJSON('data/news-candidates.json').then(j => { NEWS = j?.items || []; renderNews(); });
+getJSON('data/news-candidates.json').then(async j => { NEWS = j?.items || []; await loadKnownWalks().catch(() => {}); renderNews(); });
 
 // 상태
 const [mk, fe, we] = await Promise.all(['data/markets.json', 'data/festivals.json', 'data/weather.json'].map(getJSON));

@@ -47,6 +47,11 @@ jobs:
       - name: 새 소식 후보 (뉴스, 하루 한 번)
         if: github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch'
         run: node scripts/fetch-news.mjs || echo "뉴스 후보 수집 실패, 기존 데이터 유지"
+      - name: 공연 (KOPIS, 하루 한 번)
+        if: github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch'
+        env:
+          KOPIS_KEY: ${{ secrets.KOPIS_KEY }}
+        run: node scripts/fetch-performances.mjs || echo "공연 수집 실패, 기존 데이터 유지 (Secrets 에 KOPIS_KEY 필요)"
       - name: 물때 (하루 한 번)
         if: env.HAS_KEY == 'true' && (github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch')
         env:
