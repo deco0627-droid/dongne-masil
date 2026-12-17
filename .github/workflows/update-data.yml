@@ -59,6 +59,11 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/fetch-camps.mjs || echo "캠핑장 업데이트 실패, 기존 데이터 유지"
+      - name: 주차장 (하루 한 번)
+        if: env.HAS_KEY == 'true' && (github.event.schedule == '40 21 * * *' || github.event_name == 'workflow_dispatch')
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/fetch-parking.mjs || echo "주차장 업데이트 실패, 기존 데이터 유지"
       - name: 바뀐 데이터 커밋
         if: env.HAS_KEY == 'true'
         run: |

@@ -199,6 +199,9 @@ dialog.full{margin:0 auto;height:100dvh;max-height:100dvh;border-radius:0;oversc
 .next span{padding:6px 10px;border-radius:10px;background:var(--gam2);color:var(--gam);font-weight:700;font-size:14px}
 .maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .maps a{display:grid;place-items:center;min-height:48px;border-radius:12px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:700;font-size:15px;background:var(--card)}
+.pklist{display:grid;gap:8px}
+.pkitem{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-decoration:none;color:var(--ink)}
+.pkitem span{color:var(--sub);font-size:13px}
 .src{display:grid;gap:6px}
 .src a{display:block;padding:10px 12px;border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px}
 .src a b{display:block;font-size:15px}
@@ -403,7 +406,7 @@ const opens=(m,d)=>{const x=d.getDate();return x!==31&&m.d.includes(x%10===0?10:
 const nextOpen=(m,n)=>{const r=[];for(let i=0;r.length<n&&i<60;i++){const d=addD(today,i);if(opens(m,d))r.push(d)}return r};
 const hash=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
 const S={q:'',region:store.get('region','all'),day:0,walkF:'all',evF:'all',saved:new Set(store.get('saved',[])),subs:new Set(store.get('subs',[]))};
-let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={},CAMPS=[],CAMPSRC=null;
+let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={},CAMPS=[],CAMPSRC=null,PARKING=[];
 S.sgg='all';
 if(!SIDO.includes(S.region))S.region='all';
 $('#region').insertAdjacentHTML('beforeend',SIDO.map(n=>`<option>${n}</option>`).join(''));
@@ -451,6 +454,27 @@ function wxBlock(r,d,kind,label){
 }
 
 // ── 지도 연결 ──
+function distKm(lat1,lng1,lat2,lng2){
+ const R=6371,toRad=v=>v*Math.PI/180;
+ const dLat=toRad(lat2-lat1),dLng=toRad(lng2-lng1);
+ const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLng/2)**2;
+ return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function nearestParking(lat,lng,n=3){
+ if(!lat||!lng||!PARKING.length)return [];
+ return PARKING.map(p=>({...p,km:distKm(lat,lng,p.lat,p.lng)})).filter(p=>p.km<=1.5)
+  .sort((a,b)=>a.km-b.km).slice(0,10)
+  .sort((a,b)=>(a.free===b.free?0:a.free?-1:1)||(a.dayFee||9e9)-(b.dayFee||9e9)||a.km-b.km)
+  .slice(0,n);
+}
+function distTxt(km){return km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'}
+function parkingBlock(x){
+ const near=nearestParking(x.lat,x.lng,3);
+ if(!near.length)return '';
+ return `<h4>근처 주차장 베스트 3 <small style="font-weight:400;color:var(--sub)">· 가깝고 저렴한 곳 위주, 참고만 해 주세요</small></h4>
+ <div class="pklist">${near.map(p=>`<a class="pkitem" href="https://map.kakao.com/link/map/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">
+  <b>${esc(p.n)}</b><span>${distTxt(p.km)} · ${p.free?'무료':esc(p.fee||'요금 정보 없음')}${p.cap?` · ${p.cap}면`:''}</span></a>`).join('')}</div>`;
+}
 function mapLinks(x){
  const q=encodeURIComponent(x.n+' '+(x.a||'')),qn=encodeURIComponent(x.n);
  const k=x.lat?`https://map.kakao.com/link/map/${encodeURIComponent(x.n)},${x.lat},${x.lng}`:`https://map.kakao.com/link/search/${q}`;
@@ -863,14 +887,14 @@ function openSheet(id){
   <h4>다가오는 장날</h4><div class="next">${nx.map(v=>`<span>${v.getMonth()+1}/${v.getDate()} ${WD[v.getDay()]}</span>`).join('')}</div>
   <h4>${x.id.startsWith('mx')?'주요 품목':'이 장의 명물'}</h4><div class="tags">${x.t.map(t=>`<span class="tag hot">${esc(t)}</span>`).join('')||'<span class="tag">정보 없음</span>'}${x.wc!=null?`<span class="tag">화장실 ${x.wc?'있음':'없음'}</span>`:''}${x.tel?`<span class="tag">${esc(x.tel)}</span>`:''}</div>
   <h4>방문 평가</h4>${evalBlock(x)}
-  ${od?wxBlock(x.r,od,'out','장 구경'):''}${mapLinks(x)}`}
+  ${od?wxBlock(x.r,od,'out','장 구경'):''}${x.park?'':parkingBlock(x)}${mapLinks(x)}`}
  else if(id[0]==='w'){h=`<span class="kind" style="color:var(--soil)">맨발길 · ${esc(x.s)}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.a)}</p>
   <div class="facts"><div><b>${kmTxt(x)||'-'}</b><span>길이</span></div><div><b>${x.wash?'있음':'확인 필요'}</b><span>세족장</span></div><div><b>${esc(x.s)}</b><span>바닥</span></div></div>
   <p style="margin:0">${esc(x.info)}</p>
   ${x.s==='실내'?'':wxBlock(x.r,d,'walk','맨발걷기')}
   ${x.sea?tidePanel(x.sea,'물때',x.tide):''}
   ${x.user?'':`<h4>${x.gov?'출처':'출처 · 사진 보기'}</h4>`}<div class="src">${x.src.filter(s=>s.u).map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.t)}${x.gov?' 공공데이터':''}</b><span>${x.gov?'공공데이터포털에서 원본 자료를 볼 수 있어요':'원문 기사에서 사진과 자세한 내용을 볼 수 있어요'}</span></a>`).join('')}</div>${x.tel?`<p class="note">문의 ${esc(x.tel)}</p>`:''}
-  ${mapLinks(x)}`}
+  ${parkingBlock(x)}${mapLinks(x)}`}
  else if(id[0]==='c'){h=`<span class="kind" style="color:var(--camp)">캠핑장${x.type?' · '+esc(x.type):''}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.a)}</p>
   <div class="facts"><div><b>${x.fee?esc(x.fee):'제보 필요'}</b><span>이용요금</span></div><div><b>${x.animal?esc(x.animal):'문의'}</b><span>반려동물</span></div><div><b>${x.tel?esc(x.tel):'-'}</b><span>전화</span></div></div>
   ${x.info?`<p style="margin:0">${esc(x.info)}</p>`:''}
@@ -947,7 +971,7 @@ render();
 
 // ── 데이터 불러오기 ──
 const get=p=>fetch(p).then(r=>r.ok?r.json():null).catch(()=>null);
-const [mk,wx,fe,ar,td,wp,cf,aq,lk,cp]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json','data/camps.json'].map(get));
+const [mk,wx,fe,ar,td,wp,cf,aq,lk,cp,pk]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/festival-archive.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/festival-links.json','data/camps.json','data/parking.json'].map(get));
 if(cf)CFG=cf;
 if(fcmReady()&&S.subs.size)loadFCM().catch(()=>{});
 if(aq?.regions)AIR=aq;
@@ -963,6 +987,7 @@ if(ar)ARCH=ar;
 if(fe?.items?.length){FEST=fe;EVENTS=fe.items.map(f=>({...f,id:'f'+hash(f.n+f.start)}))}
 if(lk?.items)LINKS=lk.items;
 if(cp?.camps?.length){CAMPS=cp.camps;CAMPSRC=cp}
+if(pk?.parking?.length)PARKING=pk.parking;
 norm(MARKETS);norm(EVENTS);norm(CAMPS);fillSgg();
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
 loadComm();
