@@ -47,7 +47,7 @@ const rows = all.map(r => {
   if (free) fee = '무료';
   else if (baseFee) fee = `${baseTime || '30'}분 ${baseFee}원${addFee ? ` (이후 ${addTime || '10'}분당 ${addFee}원)` : ''}`;
   else if (dayFee) fee = `1일 ${dayFee}원`;
-  return { n, a, lat, lng, fee, free, dayFee: num(dayFee) || null, monthFee: monthFee || '', cap: cap || null, tel };
+  return { n, a, lat, lng, fee, free, dayFee: num(dayFee) || null, monthFee: num(monthFee) ? monthFee : '', cap: cap || null, tel };
 }).filter(p => p.n && p.a && p.lat && p.lng);
 
 const out = {
