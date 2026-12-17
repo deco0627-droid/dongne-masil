@@ -234,7 +234,7 @@ function deleteDiscuss(b) {
 }
 
 function addPlace(b) {
-  const kind = ['market', 'walk', 'festival'].includes(b.kind) ? b.kind : '';
+  const kind = ['market', 'walk', 'festival', 'camp'].includes(b.kind) ? b.kind : '';
   const n = clip(b.n, 60), a = clip(b.a, 100), name = clip(b.name, 20);
   if (!kind || !n || !a || !name) return { ok: false, msg: '종류, 이름, 위치, 닉네임을 모두 적어 주세요.' };
   const detail = b.detail || {};
@@ -340,10 +340,10 @@ function report(b) {
 
 // 공공데이터 이름과 맞는지 (공백·괄호 무시)
 function matchesPublic(kind, n) {
-  const file = { market: 'markets.json', festival: 'festivals.json', walk: 'walks-public.json' }[kind];
+  const file = { market: 'markets.json', festival: 'festivals.json', walk: 'walks-public.json', camp: 'camps.json' }[kind];
   try {
     const j = JSON.parse(UrlFetchApp.fetch(SITE + 'data/' + file, { muteHttpExceptions: true }).getContentText());
-    const list = j.markets || j.items || j.walks || [];
+    const list = j.markets || j.items || j.walks || j.camps || [];
     const norm = s => String(s).replace(/\(.*?\)|제?\s*\d+\s*회|20\d\d년?|\s/g, '');
     const key = norm(n);
     return list.some(x => { const k = norm(x.n); return k && (k === key || (key.length >= 3 && (k.includes(key) || key.includes(k)))); });
@@ -365,7 +365,7 @@ function savePhotos(list) {
 
 function cleanDetail(d) {
   const o = {};
-  ['days', 'start', 'end', 'soil', 'info', 'tel'].forEach(k => { if (d[k] != null) o[k] = clip(String(d[k]), k === 'info' ? 400 : 40); });
+  ['days', 'start', 'end', 'soil', 'info', 'tel', 'type', 'fee'].forEach(k => { if (d[k] != null) o[k] = clip(String(d[k]), k === 'info' ? 400 : 40); });
   if (d.wash != null) o.wash = !!d.wash;
   return o;
 }

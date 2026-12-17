@@ -1,0 +1,10 @@
+{"source":"산림청 국립자연휴양림 (시작 예시, 공공데이터 자동 수집 전)","updated":"2026-12-17T00:00:00.000Z","camps":[
+{"id":"c1","n":"유명산자연휴양림","a":"경기 가평군 설악면","type":"국립자연휴양림","info":"산림청이 운영하는 국립자연휴양림. 숲속의집과 야영장을 갖추고 있어요.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]},
+{"id":"c2","n":"대관령자연휴양림","a":"강원 평창군 대관령면","type":"국립자연휴양림","info":"고원 지형의 전나무숲으로 유명한 국립자연휴양림. 야영장이 있어요.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]},
+{"id":"c3","n":"방태산자연휴양림","a":"강원 인제군 기린면","type":"국립자연휴양림","info":"원시림이 남아 있는 깊은 산속 국립자연휴양림. 야영장을 운영해요.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]},
+{"id":"c4","n":"청태산자연휴양림","a":"강원 횡성군 둔내면","type":"국립자연휴양림","info":"울창한 전나무숲과 야영장을 갖춘 국립자연휴양림.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]},
+{"id":"c5","n":"회문산자연휴양림","a":"전북 순창군 구림면","type":"국립자연휴양림","info":"전라도의 대표 국립자연휴양림 가운데 하나. 야영장이 있어요.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]},
+{"id":"c6","n":"변산자연휴양림","a":"전북 부안군 변산면","type":"국립자연휴양림","info":"변산반도 숲과 바다를 함께 즐길 수 있는 국립자연휴양림.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]},
+{"id":"c7","n":"지리산자연휴양림","a":"경남 산청군 삼장면","type":"국립자연휴양림","info":"지리산 자락의 국립자연휴양림. 숲속의집과 야영장이 있어요.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]},
+{"id":"c8","n":"팔공산자연휴양림","a":"경북 영천시 신녕면","type":"국립자연휴양림","info":"팔공산 자락의 국립자연휴양림. 야영장을 운영해요.","homepage":"https://www.foresttrip.go.kr/","gov":true,"src":[{"t":"산림청 숲나들e","u":"https://www.foresttrip.go.kr/"}]}
+]}
