@@ -833,7 +833,12 @@ function openSheet(id){
  $('#sheetBody').dataset.id=id;
  if(!$('#sheet').open)$('#sheet').showModal();
 }
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)}
+function toast(t){
+ const e=$('#toast'),d=document.querySelector('dialog[open]'); // 모달 dialog가 열려있으면 top layer라서 그 안으로 옮겨야 토스트가 가려지지 않음
+ if(d&&!d.contains(e))d.appendChild(e);
+ else if(!d&&e.parentNode!==document.body)document.body.appendChild(e);
+ e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)
+}
 document.addEventListener('change',ev=>{if(ev.target.id==='loginAgree'){const gb=$('#gbtn');if(gb)gb.classList.toggle('dim',!ev.target.checked)}});
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('button,dialog');if(!t)return;
