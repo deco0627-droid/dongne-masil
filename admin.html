@@ -164,13 +164,14 @@ drop.addEventListener('dragleave', () => drop.classList.remove('on'));
 drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); e.dataTransfer.files[0] && handle(e.dataTransfer.files[0]); });
 
 const b64 = s => { const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(r); };
-async function put(path, obj) {
+async function put(path, obj, tries = 3) {
   const o = $('#owner').value.trim(), r = $('#repo').value.trim(), br = $('#branch').value.trim(), t = $('#token').value.trim();
   const api = `https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}/contents/${path}`;
   const h = { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' };
-  const cur = await fetch(api + '?ref=' + encodeURIComponent(br), { headers: h });
+  const cur = await fetch(api + '?ref=' + encodeURIComponent(br) + '&t=' + Date.now(), { headers: h, cache: 'no-store' });
   const sha = cur.ok ? (await cur.json()).sha : undefined;
   const res = await fetch(api, { method: 'PUT', headers: h, body: JSON.stringify({ message: `관리자 업로드: ${path}`, content: b64(JSON.stringify(obj)), branch: br, sha }) });
+  if ((res.status === 409 || res.status === 422) && tries > 1) { await new Promise(r => setTimeout(r, 1500)); return put(path, obj, tries - 1); }
   if (!res.ok) throw new Error(`${path}: ${res.status} ${(await res.json().catch(() => ({}))).message || ''}`);
 }
 $('#push').addEventListener('click', async () => {
@@ -295,7 +296,7 @@ function renderNews() {
 }
 async function repoJSON(path) {
   const o = $('#owner').value.trim(), r = $('#repo').value.trim(), br = $('#branch').value.trim(), t = $('#token').value.trim();
-  const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}/contents/${path}?ref=${encodeURIComponent(br)}`, { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' } });
+  const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}/contents/${path}?ref=${encodeURIComponent(br)}&t=${Date.now()}`, { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   const b = atob((await res.json()).content.replace(/\n/g, ''));
