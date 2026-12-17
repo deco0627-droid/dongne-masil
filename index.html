@@ -613,13 +613,54 @@ async function doInstall(){
  toast('이 브라우저 메뉴에서 "홈 화면에 추가"를 찾아 주세요')
 }
 function editNick(){const cur=store.get('nick','');const n=prompt('글 쓸 때 쓸 닉네임을 입력해 주세요',cur);if(n==null)return;store.set('nick',n.trim());toast('닉네임을 저장했어요');render()}
+// ── 아침 날씨 요약 알림: '구독' 시트를 target='digest:지역' 으로 그대로 재사용 ──
+async function fcmToken(){
+ if(store.get('fcmToken',''))return store.get('fcmToken','');
+ try{const {messaging,getToken,reg}=await loadFCM();const t=await getToken(messaging,{vapidKey:CFG.vapidKey,serviceWorkerRegistration:reg});if(t)store.set('fcmToken',t);return t||''}catch(e){return ''}
+}
+async function toggleDigest(){
+ if(!fcmReady())return toast('알림 기능을 준비 중이에요');
+ if(store.get('digestOn',false)){
+  const token=await fcmToken(),prevTarget=store.get('digestTarget','');
+  if(token&&prevTarget)await api({action:'unsubscribe',target:prevTarget,token}).catch(()=>{});
+  store.set('digestOn',false);store.set('digestTarget','');
+  toast('아침 요약 알림을 껐어요');render();return;
+ }
+ if(S.region==='all'){toast('상단에서 지역을 먼저 골라 주세요');return}
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){toast('알림 권한을 허용해야 받을 수 있어요');return}
+  const token=await fcmToken();if(!token)throw 0;
+  const target='digest:'+S.region;
+  const r=await api({action:'subscribe',target,token});
+  if(!r.ok)throw 0;
+  store.set('digestOn',true);store.set('digestTarget',target);
+  toast(S.region+' 아침 날씨 요약을 보내드릴게요');render();
+ }catch(e){toast('알림을 설정하지 못했어요')}
+}
+async function syncDigestRegion(){
+ if(!store.get('digestOn',false))return;
+ const target='digest:'+S.region,prevTarget=store.get('digestTarget','');
+ if(target===prevTarget)return;
+ const token=await fcmToken();
+ if(S.region==='all'){
+  if(token&&prevTarget)await api({action:'unsubscribe',target:prevTarget,token}).catch(()=>{});
+  store.set('digestOn',false);store.set('digestTarget','');toast('전국은 지역 요약이 없어 알림을 껐어요');render();return;
+ }
+ if(!token)return;
+ if(prevTarget)await api({action:'unsubscribe',target:prevTarget,token}).catch(()=>{});
+ const r=await api({action:'subscribe',target,token}).catch(()=>({ok:false}));
+ if(r.ok){store.set('digestTarget',target);toast(S.region+' 아침 요약으로 바꿨어요')}
+}
 function settingsBox(){
  const THEMES=[['auto','자동'],['light','밝게'],['dark','어둡게']];
+ const digestOn=store.get('digestOn',false);
  return `<div class="acct">
   <b>⚙ 설정</b>
   <div class="setrow"><span>화면 테마</span></div>
   <div class="chips" style="margin-top:0">${THEMES.map(([v,l])=>`<button data-theme2="${v}" aria-pressed="${THEME===v}">${l}</button>`).join('')}</div>
   <div class="setrow"><span>닉네임</span><button data-nick="1">${store.get('nick','')?esc(store.get('nick','')):'설정 안 함'} · 변경</button></div>
+  ${fcmReady()?`<div class="setrow"><span>아침 날씨 요약 알림${digestOn?` <small style="color:var(--sub)">· ${esc(store.get('digestTarget','').slice(7))}</small>`:''}</span><button data-digest="1">${digestOn?'끄기':'매일 아침 받기'}</button></div>`:''}
   ${isStandalone()?'':`<div class="setrow"><span>앱으로 설치</span><button data-install="1">${isIOS()?'설치 방법 보기':'홈 화면에 추가'}</button></div>`}
   <a href="privacy.html">개인정보 처리방침</a>
  </div>`;
@@ -950,6 +991,7 @@ document.addEventListener('click',ev=>{
  else if(ds.theme2){setTheme(ds.theme2)}
  else if(ds.nick){editNick()}
  else if(ds.install){doInstall()}
+ else if(ds.digest){toggleDigest()}
  else if(ds.write){if($('#rvd').open)$('#rvd').close();openWrite(ds.write)}
  else if(ds.discuss){openDiscussWrite(ds.discuss)}
  else if(ds.sub){toggleSub(ds.sub)}
@@ -978,7 +1020,7 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-subtoggle]'))t
 const SEA_OF={강원:'E',경북:'E',울산:'E',부산:'S',경남:'S',제주:'S'};
 const pickCoast=()=>{if(S.region!=='all')S.coast=SEA_OF[S.region]||'W'};
 pickCoast();
-$('#region').addEventListener('change',e=>{S.region=e.target.value;S.sgg='all';pickCoast();store.set('region',S.region);fillSgg();render()});
+$('#region').addEventListener('change',e=>{S.region=e.target.value;S.sgg='all';pickCoast();store.set('region',S.region);fillSgg();render();syncDigestRegion()});
 $('#sgg').addEventListener('change',e=>{S.sgg=e.target.value;render()});
 fillSgg();
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});

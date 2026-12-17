@@ -27,6 +27,9 @@
  *  - 푸시 발송용 비밀 값은 스크립트 속성에만 둡니다(절대 코드/시트에 적지 않기): FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY
  *    (Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성 으로 받은 JSON의 project_id/client_email/private_key 값).
  *  - 푸시 알림이 안 갈 때: '로그' 탭(없으면 자동으로 생김)에 시간순으로 원인이 쌓입니다. 실행 기록을 뒤질 필요 없이 그 탭만 열어 보면 됩니다.
+ *  - 아침 날씨 요약 알림: 앱 설정에서 켜면 target='digest:지역' 으로 '구독' 탭에 쌓입니다(새 시트 없음). 위쪽 함수 선택에서
+ *    installDigestTrigger 를 딱 한 번 ▶ 실행하면 매일 아침 7시(한국 시간)에 sendMorningDigest 가 자동으로 돌며, 지역별 오늘
+ *    날씨·미세먼지 수치를 모아 그 지역 구독자에게만 보냅니다. 날씨 자료는 사이트의 data/weather.json·data/air.json 을 그대로 읽어 씁니다.
  */
 
 const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
@@ -303,25 +306,62 @@ function fcmAccessToken() {
   cache.put('fcm_at', j.access_token, 3300);
   return j.access_token;
 }
-// 해당 항목(target)을 구독한 토큰에만 보낸다. 실패해도 글쓰기 자체는 성공으로 둔다.
-function notifySubs(target, targetName) {
+// 토큰 목록에 실제로 FCM 발송. 실패해도 글쓰기 자체는 성공으로 둔다.
+function fcmSend(tokens, title, body) {
   try {
     const props = PropertiesService.getScriptProperties(), projectId = props.getProperty('FCM_PROJECT_ID');
     if (!projectId) { dbg('FCM: FCM_PROJECT_ID 속성이 없음'); return; }
-    const tokens = rows('구독').filter(r => r.target === target).map(r => r.token).filter(Boolean);
-    dbg('FCM: target=' + target + ' 구독 토큰 ' + tokens.length + '개');
     if (!tokens.length) return;
     const access = fcmAccessToken(); if (!access) return;
     const bad = [];
     tokens.forEach(token => {
       const res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + projectId + '/messages:send', {
         method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
-        payload: JSON.stringify({ message: { token, notification: { title: targetName || '동네마실', body: '토론방에 새 글이 올라왔어요' }, webpush: { fcm_options: { link: SITE } } } }) });
+        payload: JSON.stringify({ message: { token, notification: { title, body }, webpush: { fcm_options: { link: SITE } } } }) });
       dbg('FCM: 전송 결과 ' + res.getResponseCode() + ' ' + res.getContentText());
       if (res.getResponseCode() >= 400 && /UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(res.getContentText())) bad.push(token);
     });
     if (bad.length) removeTokens(bad);
-  } catch (err) { dbg('FCM: notifySubs 예외 - ' + err); }
+  } catch (err) { dbg('FCM: fcmSend 예외 - ' + err); }
+}
+// 해당 항목(target)을 구독한 토큰에만 보낸다.
+function notifySubs(target, targetName) {
+  const tokens = rows('구독').filter(r => r.target === target).map(r => r.token).filter(Boolean);
+  dbg('FCM: target=' + target + ' 구독 토큰 ' + tokens.length + '개');
+  fcmSend(tokens, targetName || '동네마실', '토론방에 새 글이 올라왔어요');
+}
+// 아침 날씨 요약 푸시: '구독' 탭의 target 이 'digest:지역' 인 토큰들에게, 지역별 오늘 날씨·미세먼지를 모아 하루 한 번 보낸다.
+// target 을 'digest:지역' 형태로 '구독' 탭에 그대로 쌓기만 하므로 별도 시트 없이 subscribe/unsubscribe 를 그대로 재사용한다.
+function sendMorningDigest() {
+  const subs = rows('구독').filter(r => String(r.target || '').indexOf('digest:') === 0);
+  if (!subs.length) { dbg('아침요약: 구독자 없음'); return; }
+  let wx = {}, aq = {};
+  try { wx = JSON.parse(UrlFetchApp.fetch(SITE + 'data/weather.json', { muteHttpExceptions: true }).getContentText()); } catch (err) { dbg('아침요약: 날씨 불러오기 실패 - ' + err); }
+  try { aq = JSON.parse(UrlFetchApp.fetch(SITE + 'data/air.json', { muteHttpExceptions: true }).getContentText()); } catch (err) { dbg('아침요약: 미세먼지 불러오기 실패 - ' + err); }
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const byRegion = {};
+  subs.forEach(r => { const region = String(r.target).slice('digest:'.length), token = r.token; if (region && token) (byRegion[region] = byRegion[region] || []).push(token); });
+  let regions = 0, sent = 0;
+  Object.keys(byRegion).forEach(region => {
+    const tokens = byRegion[region];
+    const day = wx.regions && wx.regions[region] && wx.regions[region].days && wx.regions[region].days[0];
+    if (!day) { dbg('아침요약: ' + region + ' 날씨 없음'); return; }
+    const air = aq.regions && aq.regions[region] && aq.regions[region][today];
+    const parts = [day.sky + ' ' + day.tmin + '~' + day.tmax + '℃'];
+    if (day.pop) parts.push('강수확률 ' + day.pop + '%');
+    if (air && air.pm10v != null) parts.push('미세먼지 ' + air.pm10v + '㎍/㎥' + (air.pm10 ? '(' + air.pm10 + ')' : ''));
+    if (air && air.pm25v != null) parts.push('초미세먼지 ' + air.pm25v + '㎍/㎥' + (air.pm25 ? '(' + air.pm25 + ')' : ''));
+    fcmSend(tokens, '오늘 ' + region + ' 날씨', parts.join(' · '));
+    regions++; sent += tokens.length;
+  });
+  dbg('아침요약: ' + regions + '개 지역, ' + sent + '건 발송');
+}
+// sendMorningDigest 를 매일 아침 7시(한국 시간)에 자동 실행하도록 심는다. 함수 선택에서 이것만 한 번 실행하면 됨
+// (다시 실행해도 이전 트리거를 지우고 새로 심어서 중복 생기지 않음).
+function installDigestTrigger() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'sendMorningDigest') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('sendMorningDigest').timeBased().atHour(7).everyDays(1).inTimezone('Asia/Seoul').create();
+  return '아침 7시 트리거 설치 완료';
 }
 
 function report(b) {
