@@ -1,0 +1,17 @@
+{
+  "name": "동네마실",
+  "short_name": "동네마실",
+  "description": "전국 5일장, 맨발걷기 황톳길, 캠핑장, 지역 축제를 날씨와 함께 보는 모바일 웹앱",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6efe6",
+  "theme_color": "#e5582e",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/logo-120.png", "sizes": "120x120", "type": "image/png" },
+    { "src": "assets/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
