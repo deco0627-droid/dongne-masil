@@ -628,7 +628,7 @@ async function doInstall(){
  toast('이 브라우저 메뉴에서 "홈 화면에 추가"를 찾아 주세요')
 }
 async function editNick(){const cur=store.get('nick','');const n=(prompt('글 쓸 때 쓸 닉네임을 입력해 주세요',cur)??'').trim();if(!n||n===cur)return;
- if(CFG.reviewApi){try{const r=await api({action:'nick',name:n});if(!r.ok){alert(r.msg||'쓸 수 없는 닉네임이에요.');return}}catch(e){}}
+ if(CFG.reviewApi){try{const akey=localStorage.getItem('masil.admin.akey')||'';const r=await api({action:'nick',name:n,akey});if(!r.ok){alert(r.msg||'쓸 수 없는 닉네임이에요.');return}}catch(e){}}
  store.set('nick',n);toast('닉네임을 저장했어요');render()}
 // ── 아침 날씨 요약 알림: '구독' 시트를 target='digest:지역' 으로 그대로 재사용 ──
 async function fcmToken(){
