@@ -384,6 +384,10 @@ const WALKS=[
  {id:'w72',n:'해돋이공원 맨발길',r:'',a:'인천 연수구 송도동',km:0,s:'흙길',wash:false,info:'인천시가 꼽은 기존 맨발길(승기어린이·동춘·해돋이공원) 중 한 곳. 인천은 맨발길을 32곳으로 늘렸다.',src:[S1('아이뉴스24','https://www.inews24.com/view/1710291')]},
  {id:'w73',n:'용마폭포공원 황톳길',r:'',a:'서울 중랑구 용마산로 250-12',km:0.12,s:'황토',wash:true,info:'용마산 자락 용마폭포공원 안의 황토·마사토 길(길이 120m, 폭 2m). 입구에 세족장과 신발장이 있다. 인공폭포는 5~8월에 가동.',src:[S1('내 손안에 서울','https://mediahub.seoul.go.kr/archives/2008462')]},
 ];
+// 캠핑장 중 고캠핑(공공데이터)에 등록되지 않아 자동 수집이 안 되는 곳은 검색으로 찾아 직접 추가한다
+const CAMPS_MANUAL=[
+ {id:'c9',n:'봉수대오토캠핑장',a:'강원특별자치도 고성군 죽왕면 봉수대길 10-22',type:'오토캠핑장',tel:'0507-1411-3332',homepage:'http://www.bongsucamp.com/g5/',info:'봉수대해수욕장 안에 있는 해변 오토캠핑장.'}
+];
 // 축제 데이터가 아직 없을 때 보여 줄 예시
 const EV_SAMPLE=[
  {id:'e1',n:'점심시간 로비 음악회',r:'수도권',o:0,tm:'12:20',place:'구민회관 1층 로비',k:'음악',kid:true,indoor:true},
@@ -406,7 +410,7 @@ const opens=(m,d)=>{const x=d.getDate();return x!==31&&m.d.includes(x%10===0?10:
 const nextOpen=(m,n)=>{const r=[];for(let i=0;r.length<n&&i<60;i++){const d=addD(today,i);if(opens(m,d))r.push(d)}return r};
 const hash=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
 const S={q:'',region:store.get('region','all'),day:0,walkF:'all',evF:'all',saved:new Set(store.get('saved',[])),subs:new Set(store.get('subs',[]))};
-let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={},CAMPS=[],CAMPSRC=null,PARKING=[];
+let SRC=null,WX=null,FEST=null,ARCH={},EVENTS=EV_SAMPLE,LINKS={},CAMPS=CAMPS_MANUAL,CAMPSRC=null,PARKING=[];
 S.sgg='all';
 if(!SIDO.includes(S.region))S.region='all';
 $('#region').insertAdjacentHTML('beforeend',SIDO.map(n=>`<option>${n}</option>`).join(''));
@@ -491,7 +495,8 @@ const wItem=w=>{const sc=w.s==='실내'?null:weatherScore(wxOn(w.r,addD(today,S.
 const evDate=e=>e.start?parse(e.start):addD(today,e.o);
 const eItem=e=>{const d=evDate(e),multi=e.end&&e.end!==e.start;return `<div class="item ke${e.user?' user':''}"><span class="ico" style="display:grid;line-height:1.1"><span style="font-size:13px">${d.getMonth()+1}월</span>${d.getDate()}</span><button data-open="${e.id}"><h3>${esc(e.n)}</h3><p>${multi?`~ ${esc(e.end.slice(5).replace('-','/'))} · `:''}${e.tm?esc(e.tm)+' · ':''}${esc(e.place)}</p><div class="tags">${ub(e)}${e.k&&!e.user?`<span class="tag">${esc(e.k)}</span>`:''}${ARCH[e.key]&&pastOf(e)?'<span class="tag hot">작년 기록 있음</span>':''}${e.kid?'<span class="tag">아이와 함께</span>':''}</div></button>${heart(e.id)}</div>`};
 const dayStrip=kind=>{const sd=addD(today,S.day);return `<p class="ym">${sd.getFullYear()}년 ${sd.getMonth()+1}월 ${sd.getDate()}일 ${WD[sd.getDay()]}요일</p><div class="days" role="group" aria-label="날짜 선택">${[...Array(10)].map((_,i)=>{const d=addD(today,i),w=wxOn(S.region,d),sc=weatherScore(w,kind);return `<button data-day="${i}" aria-pressed="${S.day===i}" class="${d.getDay()===0?'sun':''}" aria-label="${md(d)}${sc?' 날씨 '+sc.label:''}">${i===0||d.getDate()===1?`<em>${d.getDate()===1&&d.getMonth()===0?d.getFullYear()+'.':''}${d.getMonth()+1}월</em>`:''}<span>${i===0?'오늘':i===1?'내일':WD[d.getDay()]}</span><b>${d.getDate()}</b>${w?skyIco(w.sky)+`<small class="tp">${Math.round(w.tmin)}°/${Math.round(w.tmax)}°</small>`:''}</button>`}).join('')}</div>`};
-const cItem=c=>`<div class="item kc${c.user?' user':''}"><span class="ico">⛺</span><button data-open="${c.id}"><h3>${esc(c.n)}</h3><p>${esc(c.a)}</p><div class="tags">${ub(c)}${c.type&&!c.user?`<span class="tag">${esc(c.type)}</span>`:''}${c.fee?`<span class="tag hot">${esc(c.fee)}</span>`:''}</div></button>${heart(c.id)}</div>`;
+const cIco=c=>c.photo?`<img class="ico" src="${esc(c.photo)}" alt="" loading="lazy" style="object-fit:cover">`:`<span class="ico">⛺</span>`;
+const cItem=c=>`<div class="item kc${c.user?' user':''}">${cIco(c)}<button data-open="${c.id}"><h3>${esc(c.n)}</h3><p>${esc(c.a)}</p><div class="tags">${ub(c)}${c.type&&!c.user?`<span class="tag">${esc(c.type)}</span>`:''}${c.fee?`<span class="tag hot">${esc(c.fee)}</span>`:''}</div></button>${heart(c.id)}</div>`;
 const marketsOn=d=>MARKETS.filter(m=>inR(m)&&opens(m,d));
 const walkArt=(w,i)=>{const c={황토:'#c8743f',흙길:'#a87a4f',모래:'#e8cf98',갯벌:'#7d6a58',숲길:'#7a5a3a',실내:'#c8743f'}[w.s]||'#c8743f';const sea=!!w.sea||w.s==='모래';return `<svg viewBox="0 0 280 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sk${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sea?'#9fd3e6':'#cfe6c4'}"/><stop offset="1" stop-color="${sea?'#d9eef4':'#eef5e2'}"/></linearGradient></defs><rect width="280" height="96" fill="url(#sk${i})"/>${sea?'<path d="M0 50q70-10 140 0t140 0v46H0z" fill="#5fb3cf"/>':'<path d="M0 60q40-30 80-10t90-15 110 5v56H0z" fill="#3f7d58"/><path d="M0 70q60-20 120-5t160-8v39H0z" fill="#2f6b4f"/>'}<path d="M110 96q20-30 35-50t25-20q-5 30 5 70z" fill="${c}"/><g fill="#fff8"><ellipse cx="146" cy="78" rx="4" ry="6"/><ellipse cx="156" cy="62" rx="3" ry="5"/><ellipse cx="150" cy="48" rx="2.5" ry="4"/></g></svg>`};
 const pastOf=e=>{const y=+(e.start||key(today)).slice(0,4),a=ARCH[e.key];if(!a)return null;for(let k=y-1;k>=y-3;k--)if(a[k])return {y:k,...a[k]};return null};
@@ -619,10 +624,17 @@ function settingsBox(){
   <a href="privacy.html">개인정보 처리방침</a>
  </div>`;
 }
+const subKind=id=>id[0]==='m'?'장날':id[0]==='w'?'맨발길':id[0]==='c'?'캠핑장':'축제';
+const subRow=x=>`<div class="setrow"><label style="display:flex;gap:10px;align-items:center;min-width:0;cursor:pointer"><input type="checkbox" checked data-subtoggle="${esc(x.id)}" aria-label="${esc(x.n)} 알림 끄기"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)} <small style="color:var(--sub)">· ${subKind(x.id)}</small></span></label><button data-open="${esc(x.id)}">보기</button></div>`;
+function subBox(){
+ if(!fcmReady())return '';
+ const list=[...S.subs].map(find).filter(Boolean);
+ return `<div class="acct"><b>🔔 알림 받는 글 (${list.length}개)</b>${list.length?list.map(subRow).join(''):'<span>장소의 토론방에서 "새 글 알림 받기"를 누르면 여기 체크리스트에 모여요.</span>'}</div>`;
+}
 function saved(){
  const box=accountBox();
  const all=[...MARKETS.map(x=>[x,mItem]),...WALKS.map(x=>[x,wItem]),...EVENTS.map(x=>[x,eItem]),...CAMPS.map(x=>[x,cItem])].filter(([x])=>S.saved.has(x.id));
- return `<h2>찜한 마실</h2>${settingsBox()}${box}<div class="list">${all.map(([x,f])=>f(x)).join('')||'<p class="empty">마음에 드는 장, 길, 축제에 하트를 눌러 두면 여기에 모여요.</p>'}</div>`;
+ return `<h2>찜한 마실</h2>${settingsBox()}${box}${subBox()}<div class="list">${all.map(([x,f])=>f(x)).join('')||'<p class="empty">마음에 드는 장, 길, 축제에 하트를 눌러 두면 여기에 모여요.</p>'}</div>`;
 }
 // ── 구글 로그인: 찜을 기기끼리 맞추기 (서버엔 구글 고유번호를 바꾼 값만) ──
 let SESSION=store.get('session','');
@@ -664,15 +676,16 @@ function loadFCM(){if(!fcmReady())return Promise.reject();if(fcmP)return fcmP;fc
 })();return fcmP}
 async function toggleSub(id){
  if(!('Notification' in window)||!navigator.serviceWorker){toast('이 브라우저는 알림을 지원하지 않아요');return}
+ const syncSaved=()=>{if($('#sheet').open)openSheet(id);if(location.hash==='#saved')render()};
  if(S.subs.has(id)){
   const token=store.get('fcmToken','');
   if(token)await api({action:'unsubscribe',target:id,token}).catch(()=>{});
   S.subs.delete(id);store.set('subs',[...S.subs]);toast('이 글 알림을 껐어요');
-  if($('#sheet').open)openSheet(id);return;
+  syncSaved();return;
  }
  try{
   const perm=await Notification.requestPermission();
-  if(perm!=='granted'){toast('알림 권한을 허용해야 받을 수 있어요');return}
+  if(perm!=='granted'){toast('알림 권한을 허용해야 받을 수 있어요');syncSaved();return}
   const {messaging,getToken,reg}=await loadFCM();
   const token=await getToken(messaging,{vapidKey:CFG.vapidKey,serviceWorkerRegistration:reg});
   if(!token)throw 0;
@@ -680,8 +693,8 @@ async function toggleSub(id){
   const r=await api({action:'subscribe',target:id,token});
   if(!r.ok)throw 0;
   S.subs.add(id);store.set('subs',[...S.subs]);toast('이 글에 새 글이 올라오면 알려드릴게요');
-  if($('#sheet').open)openSheet(id);
- }catch(e){toast('알림을 설정하지 못했어요')}
+  syncSaved();
+ }catch(e){toast('알림을 설정하지 못했어요');syncSaved()}
 }
 // ── 후기·제보 ──
 let CFG={},COMM={reviews:[],places:[],fixes:[],discussions:[]};
@@ -896,6 +909,7 @@ function openSheet(id){
   ${x.user?'':`<h4>${x.gov?'출처':'출처 · 사진 보기'}</h4>`}<div class="src">${x.src.filter(s=>s.u).map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener"><b>${esc(s.t)}${x.gov?' 공공데이터':''}</b><span>${x.gov?'공공데이터포털에서 원본 자료를 볼 수 있어요':'원문 기사에서 사진과 자세한 내용을 볼 수 있어요'}</span></a>`).join('')}</div>${x.tel?`<p class="note">문의 ${esc(x.tel)}</p>`:''}
   ${parkingBlock(x)}${mapLinks(x)}`}
  else if(id[0]==='c'){h=`<span class="kind" style="color:var(--camp)">캠핑장${x.type?' · '+esc(x.type):''}</span><h3>${esc(x.n)}</h3><p style="margin:0;color:var(--sub)">${esc(x.a)}</p>
+  ${x.photo?`<img src="${esc(x.photo)}" alt="" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin:10px 0 0">`:''}
   <div class="facts"><div><b>${x.fee?esc(x.fee):'제보 필요'}</b><span>이용요금</span></div><div><b>${x.animal?esc(x.animal):'문의'}</b><span>반려동물</span></div><div><b>${x.tel?esc(x.tel):'-'}</b><span>전화</span></div></div>
   ${x.info?`<p style="margin:0">${esc(x.info)}</p>`:''}
   ${!x.fee?'<p class="note" style="margin:8px 0 0">가격 정보가 없어요. 아시면 아래 제보로 알려 주세요.</p>':''}
@@ -960,6 +974,7 @@ document.addEventListener('click',ev=>{
   navigator.clipboard?.writeText(txt).then(()=>toast('복사했어요'),()=>toast('복사할 수 없어요'))}
 });
 $('#view').addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;if($('#mlist'))$('#mlist').innerHTML=mList();if($('#clist'))$('#clist').innerHTML=cList()}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-subtoggle]'))toggleSub(e.target.dataset.subtoggle)});
 const SEA_OF={강원:'E',경북:'E',울산:'E',부산:'S',경남:'S',제주:'S'};
 const pickCoast=()=>{if(S.region!=='all')S.coast=SEA_OF[S.region]||'W'};
 pickCoast();
@@ -986,7 +1001,7 @@ if(wx?.regions)WX=wx;
 if(ar)ARCH=ar;
 if(fe?.items?.length){FEST=fe;EVENTS=fe.items.map(f=>({...f,id:'f'+hash(f.n+f.start)}))}
 if(lk?.items)LINKS=lk.items;
-if(cp?.camps?.length){CAMPS=cp.camps;CAMPSRC=cp}
+if(cp?.camps?.length){const names=new Set(CAMPS.map(c=>c.n.replace(/\s/g,'')));CAMPS=[...CAMPS,...cp.camps.filter(c=>!names.has(c.n.replace(/\s/g,'')))];CAMPSRC=cp}
 if(pk?.parking?.length)PARKING=pk.parking;
 norm(MARKETS);norm(EVENTS);norm(CAMPS);fillSgg();
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
