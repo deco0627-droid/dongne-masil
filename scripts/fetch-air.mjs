@@ -82,9 +82,9 @@ const avg = arr => { const n = arr.filter(Number.isFinite); return n.length ? Ma
 try {
   const today = isoDay(kst);
   const bucket = {};
-  for (const sido of RT_SIDO) {
+  for (const sido of RT_SIDO) bucket[(sido === '전남' || sido === '광주') ? '전남·광주' : sido] ??= { pm10: [], pm25: [] };
+  await Promise.allSettled(RT_SIDO.map(async sido => {
     const appSido = (sido === '전남' || sido === '광주') ? '전남·광주' : sido;
-    bucket[appSido] ??= { pm10: [], pm25: [] };
     try {
       const u = new URL('https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty');
       u.search = new URLSearchParams({ serviceKey: KEY, returnType: 'json', numOfRows: 100, pageNo: 1, sidoName: sido, ver: '1.3' });
@@ -95,7 +95,7 @@ try {
         if (Number.isFinite(v25)) bucket[appSido].pm25.push(v25);
       }
     } catch (e) { console.warn(sido, '실시간 수치 실패:', e.message); }
-  }
+  }));
   let okv = 0;
   for (const [appSido, b] of Object.entries(bucket)) {
     const p10 = avg(b.pm10), p25 = avg(b.pm25);
