@@ -103,6 +103,8 @@ textarea{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radiu
     <div><label for="branch">브랜치</label><input id="branch" value="main"></div>
   </div>
   <label for="token">토큰</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+  <p class="msg ok" id="toksave" role="status"></p>
+  <p class="note">아래 '저장소에 반영' 버튼은 1번에서 CSV를 올렸을 때만 켜져요. 토큰은 넣기만 하면 자동 저장됩니다.</p>
   <div class="row"><button class="pri" id="push" disabled>저장소에 반영</button><button id="copy" disabled>JSON 복사</button></div>
   <p class="msg" id="msg" role="status"></p>
 </section>
@@ -114,7 +116,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get: k => { try { return localStorage.getItem('masil.admin.' + k) || '' } catch { return '' } }, set: (k, v) => { try { localStorage.setItem('masil.admin.' + k, v) } catch {} } };
 async function getJSON(path) { try { const r = await fetch(path + '?t=' + Date.now()); return r.ok ? r.json() : null } catch { return null } }
-for (const k of ['owner', 'repo', 'branch', 'token']) { const el = $('#' + k); el.value = store.get(k) || el.value; el.addEventListener('change', () => store.set(k, el.value.trim())); }
+for (const k of ['owner', 'repo', 'branch', 'token']) { const el = $('#' + k); el.value = store.get(k) || el.value; el.addEventListener('input', () => { store.set(k, el.value.trim()); if (k === 'token') tokSaved(); }); }
+function tokSaved() { const t = $('#token').value.trim(); $('#toksave').textContent = t ? '✓ 토큰이 이 브라우저에 저장됐어요. 이제 위의 새 소식에서 "앱에 올리기"를 누르면 돼요.' : ''; }
+tokSaved();
 
 const NOTES = {
   markets: '<a href="https://www.data.go.kr/data/15012894/standard.do" target="_blank" rel="noopener">공공데이터포털 전국전통시장표준데이터</a>에서 CSV를 받으세요. 갱신주기는 연간입니다.',
