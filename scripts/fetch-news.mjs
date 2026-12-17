@@ -1,7 +1,10 @@
 // 새로 생긴 맨발길·장터·축제 소식 후보 모으기 → data/news-candidates.json (하루 한 번)
-// 구글 뉴스 RSS 검색(키 필요 없음)으로 최근 기사 제목·링크만 모읍니다. 기사 본문·사진은 가져오지 않아요.
+// 구글 뉴스·빙 뉴스 RSS 검색(키 필요 없음)으로 최근 기사 제목·링크를 모읍니다.
+// 맨발길 후보는 원문 주소가 있으면 기사를 읽어 이름·주소·길이·세족장만 뽑아 둡니다(관리자 입력 칸 미리 채우기).
+// 기사 문장·사진은 저장하지 않아요. 설명은 뽑은 사실로 새로 만든 짧은 문장입니다.
 // 앱에 바로 올리지 않고, 관리자 페이지 '새 소식 후보'에서 사람이 기사를 확인한 뒤 직접 추가합니다.
 import fs from 'node:fs';
+import { extractWalk, extractFromUrl, buildSggMap } from './extract-walk.mjs';
 
 const SIDO = ["서울","부산","대구","인천","광주","대전","울산","세종","경기","강원","충북","충남","전북","전남","경북","경남","제주"];
 const QUERIES = [
@@ -49,9 +52,40 @@ for (const [kind, q] of QUERIES) {
     }
   } catch (e) { console.log(q, '실패:', e.message); }
 }
+// 빙 뉴스 RSS: 원문 주소를 바로 줘서 기사 내용을 읽을 수 있음 (맨발길만)
+for (const [kind, q] of QUERIES.filter(x => x[0] === 'walk')) {
+  await new Promise(r => setTimeout(r, 400));
+  try {
+    const xml = await (await fetch('https://www.bing.com/news/search?format=rss&setlang=ko-KR&cc=KR&q=' + encodeURIComponent(q), { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; data-bot)' } })).text();
+    for (const it of xml.split('<item>').slice(1, 21)) {
+      const title = tag(it, 'title'), date = new Date(tag(it, 'pubDate')); let link = tag(it, 'link');
+      try { const u = new URL(link); if (u.searchParams.get('url')) link = u.searchParams.get('url'); } catch {}
+      if (!title || !link || isNaN(date) || !MUST[kind].test(title) || Date.now() - date > 30 * 864e5) continue;
+      const id = hash(title), o = byId.get(id);
+      if (o) { if (!o.orig && !/news\.google\.com/.test(link)) o.orig = link; continue; }
+      byId.set(id, { id, kind, q, title, source: tag(it, 'News:Source').replace(/ on MSN$/, ''), link, orig: link, date: date.toISOString().slice(0, 10), known: [...known].some(k => k.length >= 3 && title.replace(/\s/g, '').includes(k)) });
+      fresh++;
+    }
+  } catch (e) { console.log('빙', q, '실패:', e.message); }
+}
+
+// 맨발길 후보: 기사에서 사실 뽑기 (원문 주소가 있으면 본문, 없으면 제목만). 하루 최대 60건 새로 읽음
+const readJ = p => { try { return JSON.parse(fs.readFileSync(new URL('../data/' + p, import.meta.url), 'utf8')); } catch { return {}; } };
+const sggMap = buildSggMap([...(readJ('camps.json').camps || []).map(c => c.a), ...(readJ('markets.json').markets || []).map(m => m.a), ...(readJ('parking.json').parking || []).map(p => p.a)]);
+let reads = 0;
+for (const x of byId.values()) {
+  if (x.kind !== 'walk' || (x.ex && !x.ex.partial)) continue;
+  const url = x.orig || (!/news\.google\.com/.test(x.link) ? x.link : '');
+  let ex = null;
+  if (url && !/msn\.com/.test(url) && reads < 60) { reads++; ex = await extractFromUrl(url, x.title, x.date, { sggMap }); await new Promise(r => setTimeout(r, 300)); }
+  if (!ex) { if (x.ex) continue; ex = { ...extractWalk('', x.title, x.date, { sggMap }), partial: true }; }
+  x.ex = ex;
+}
+console.log('기사 읽기', reads, '건');
+
 const cut = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
 const CAP = { walk: 200, market: 150, festival: 300 }; // 종류마다 한도 (축제 기사가 너무 많아 다른 종류를 밀어내지 않게)
 const sorted = [...byId.values()].filter(x => x.date >= cut).sort((a, b) => b.date.localeCompare(a.date));
 const items = Object.keys(CAP).flatMap(k => sorted.filter(x => x.kind === k).slice(0, CAP[k]));
-fs.writeFileSync(OUT, JSON.stringify({ source: '구글 뉴스 검색', updated: new Date().toISOString().slice(0, 10), items }));
+fs.writeFileSync(OUT, JSON.stringify({ source: '구글·빙 뉴스 검색', updated: new Date().toISOString().slice(0, 10), items }));
 console.log(`새 소식 후보 ${items.length}건 (새로 ${fresh}건)`);
