@@ -32,6 +32,9 @@ button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{ou
 header{position:sticky;top:0;z-index:5;background:var(--app);display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .logo{font:28px/1 Jua,sans-serif;color:var(--gam);margin:0}
 .logo small{font-size:15px;color:var(--sub);margin-left:6px}
+.logo{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#lang{flex:none;font:14px "Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 6px;min-height:44px}
+.trlink{display:inline-block;margin:8px 0 0;font-size:14px;font-weight:700;color:var(--gam)}
 #region{margin-left:auto;font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px}
 #subbar{position:sticky;top:69px;z-index:4;background:var(--app);display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--sub)}
 #subbar[hidden]{display:none}
@@ -264,6 +267,7 @@ h4 small{font-weight:400;color:var(--sub)}
   <select id="region" aria-label="지역 선택">
     <option value="all">전국</option>
   </select>
+  <select id="lang" aria-label="Language · 언어" data-noi18n><option value="ko">KO</option><option value="en">EN</option><option value="ja">JA</option><option value="zh">中文</option></select>
 </header>
 <div id="subbar" hidden><label for="sgg">시·군·구</label><select id="sgg"><option value="all">전체</option></select></div>
 <main id="view"><div class="loadmascot" role="status">
@@ -285,6 +289,8 @@ h4 small{font-weight:400;color:var(--sub)}
 <div class="toast" id="toast" role="status"></div>
 <script type="module">
 import { weatherScore, SIDO, sidoOf, sggOf, mulddae, parseDays } from './lib/core.js';
+import { initI18n, setLang, getLang, LANGS, translateUrl } from './lib/i18n.js';
+initI18n();
 {
 // 공공데이터를 못 불러올 때 쓰는 기본 장 (명물 설명은 공공데이터와 합쳐짐)
 let MARKETS=[
@@ -659,6 +665,8 @@ function settingsBox(){
   <b>⚙ 설정</b>
   <div class="setrow"><span>화면 테마</span></div>
   <div class="chips" style="margin-top:0">${THEMES.map(([v,l])=>`<button data-theme2="${v}" aria-pressed="${THEME===v}">${l}</button>`).join('')}</div>
+  <div class="setrow"><span>언어</span></div>
+  <div class="chips" style="margin-top:0" data-noi18n>${LANGS.map(([v,l])=>`<button data-lang2="${v}" aria-pressed="${getLang()===v}">${l}</button>`).join('')}</div>
   <div class="setrow"><span>닉네임</span><button data-nick="1">${store.get('nick','')?esc(store.get('nick','')):'설정 안 함'} · 변경</button></div>
   ${fcmReady()?`<div class="setrow"><span>아침 날씨 요약 알림${digestOn?` <small style="color:var(--sub)">· ${esc(store.get('digestTarget','').slice(7))}</small>`:''}</span><button data-digest="1">${digestOn?'끄기':'매일 아침 받기'}</button></div>`:''}
   ${isStandalone()?'':`<div class="setrow"><span>앱으로 설치</span><button data-install="1">${isIOS()?'설치 방법 보기':'홈 화면에 추가'}</button></div>`}
@@ -691,10 +699,10 @@ function logoutLocal(){SESSION='';store.set('session','')}
 async function startMember(){if(!SESSION||!CFG.reviewApi)return;const r=await api({action:'me',session:SESSION}).catch(()=>({}));if(r.relogin){logoutLocal();if(location.hash==='#saved')render();return}
  if(r.ok){S.saved=new Set(r.saved||[]);store.set('saved',[...S.saved]);if(location.hash==='#saved')render()}}
 function accountBox(){
- const keep=`<details class="what"><summary>로그인하면 무엇이 저장되나요?</summary><ul><li>구글 계정 고유번호를 <b>알아볼 수 없게 바꾼 값</b>과 찜 목록만 저장해요.</li><li>이메일·이름·사진·IP 주소는 <b>저장하지 않아요.</b></li><li>회원 탈퇴를 누르면 서버에 있는 정보가 <b>바로 지워져요.</b></li></ul><a href="privacy.html">개인정보 처리방침 전체 보기</a></details>`;
+ const keep=`<details class="what"><summary>로그인하면 무엇이 저장되나요?</summary><ul><li>구글 계정 고유번호를 알아볼 수 없게 바꾼 값과 찜 목록만 저장해요.</li><li>이메일·이름·사진·IP 주소는 저장하지 않아요.</li><li>회원 탈퇴를 누르면 서버에 있는 정보가 바로 지워져요.</li></ul><a href="privacy.html">개인정보 처리방침 전체 보기</a></details>`;
  if(!gReady())return `<div class="acct"><b>찜은 이 기기에 저장돼요</b><span>브라우저 기록(사이트 데이터)을 지우거나 기기를 바꾸면 찜이 사라질 수 있어요.</span></div>`;
  if(SESSION)return `<div class="acct"><b>구글 계정으로 로그인했어요</b><span>찜 ${S.saved.size}개가 서버에 보관돼요. 기록을 지우거나 휴대폰을 바꿔도 다시 로그인하면 그대로 보여요.</span><div class="acts2"><button data-logout="1">로그아웃</button><button data-leave="1" class="danger">회원 탈퇴</button></div>${keep}</div>`;
- return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 <b>이 기기 브라우저에만</b> 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span>${keep}<label class="agree"><input type="checkbox" id="loginAgree"> 위 내용과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요</label><div id="gbtn" class="dim"></div></div>`}
+ return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 이 기기 브라우저에만 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span>${keep}<label class="agree"><input type="checkbox" id="loginAgree"> 위 내용과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요</label><div id="gbtn" class="dim"></div></div>`}
 // ── 토론방 푸시 알림 (Firebase Cloud Messaging) ──
 const fcmReady=()=>!!(CFG.firebase&&CFG.vapidKey&&CFG.reviewApi);
 const clientLog=m=>{try{fetch(CFG.reviewApi,{method:'POST',body:JSON.stringify({action:'clientLog',msg:m})}).catch(()=>{})}catch(e){}};
@@ -742,7 +750,7 @@ let CFG={},COMM={reviews:[],places:[],fixes:[],discussions:[]};
 const BAD=['시발','씨발','씨빨','시빨','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','븅신','개새','새끼','좆','존나','졸라','지랄','ㅈㄹ','염병','엿먹','꺼져','닥쳐','미친놈','미친년','또라이','찐따','애미','느금','니미','fuck','shit','bitch','asshole'];
 const badWord=t=>{const s=String(t).toLowerCase().replace(/[\s.\-_*~!@#$%^&()0-9]/g,'');return BAD.some(w=>s.includes(w))};
 const cid=(()=>{let c=store.get('cid','');if(!c){c=Math.random().toString(36).slice(2,12);store.set('cid',c)}return c})();
-const regionName=c=>{try{return c?new Intl.DisplayNames(['ko'],{type:'region'}).of(c):''}catch(e){return c||''}};
+const regionName=c=>{try{return c?new Intl.DisplayNames([getLang()],{type:'region'}).of(c):''}catch(e){return c||''}};
 let myCountry=null;
 async function country(){if(myCountry!==null)return myCountry;try{const r=await fetch('https://api.country.is/');myCountry=(await r.json()).country||''}catch(e){myCountry=''}return myCountry}
 async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,client:cid})});return r.json()}
@@ -841,7 +849,7 @@ function evalBlock(x){
  const list=COMM.reviews.filter(r=>r.target===x.id);
  const rated=list.filter(r=>r.rating),avg=rated.length?(rated.reduce((s,r)=>s+r.rating,0)/rated.length).toFixed(1):'';
  const tally=k=>{const c={};for(const r of list){const m=String(r.cond||'').match(new RegExp(k+' ([^·\\s]+)'));if(m)c[m[1]]=(c[m[1]]||0)+1}const e=Object.entries(c).sort((a,b)=>b[1]-a[1]);return e.length?`${e[0][0]}<small style="display:block;font-weight:400;font-size:12px;color:var(--sub)">${e.map(([v,n])=>v+' '+n).join(' · ')}</small>`:'-'};
- if(!rated.length&&!list.some(r=>r.cond))return `<p class="note" style="margin:0">아직 평가가 없어요. 아래 <b>후기 쓰기</b>에서 만족도(별점)·주차·먹거리를 골라 주시면 여기 모여요.${x.tel?` 주차는 주최 측(${esc(x.tel)})에 문의하세요.`:''}</p>`;
+ if(!rated.length&&!list.some(r=>r.cond))return `<p class="note" style="margin:0">아직 평가가 없어요. 아래 후기 쓰기에서 만족도(별점)·주차·먹거리를 골라 주시면 여기 모여요.${x.tel?` 주차는 주최 측(${esc(x.tel)})에 문의하세요.`:''}</p>`;
  return `<div class="facts"><div><b>${avg?'★ '+avg:'-'}</b><span>만족도 (${rated.length}명)</span></div><div><b>${tally('주차')}</b><span>주차</span></div><div><b>${tally('먹거리')}</b><span>먹거리</span></div></div>`;
 }
 const formTail=back=>`<label for="f-photo">사진 (최대 3장)</label><input id="f-photo" type="file" accept="image/*" multiple>
@@ -930,7 +938,7 @@ const V={home,market,walk,camp,event,saved};
 function render(){
  let v=location.hash.slice(1);if(!V[v])v='home';
  $('#view').innerHTML=V[v]();
- const gb=$('#gbtn');if(gb)loadGIS().then(()=>google.accounts.id.renderButton(gb,{theme:'outline',size:'large',shape:'pill',text:'signin_with',locale:'ko',width:260})).catch(()=>{gb.textContent='구글 로그인을 불러오지 못했어요.'});
+ const gb=$('#gbtn');if(gb)loadGIS().then(()=>google.accounts.id.renderButton(gb,{theme:'outline',size:'large',shape:'pill',text:'signin_with',locale:getLang()==='zh'?'zh_CN':getLang(),width:260})).catch(()=>{gb.textContent='구글 로그인을 불러오지 못했어요.'});
  document.querySelectorAll('#nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
 }
 const find=id=>MARKETS.find(x=>x.id===id)||WALKS.find(x=>x.id===id)||EVENTS.find(x=>x.id===id)||CAMPS.find(x=>x.id===id);
@@ -967,10 +975,12 @@ function openSheet(id){
   ${x.url?`<p style="margin:12px 0 0"><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--plum);font-weight:700">공식 홈페이지</a></p>`:''}
   ${x.key?linksBlock(x.key):''}
   ${x.place?mapLinks({n:x.place,a:x.a,lat:x.lat,lng:x.lng}):''}`}
+ if(getLang()!=='ko'){const trTxt=[x.n,x.a||x.place||'',x.info||x.desc||'',(x.t||[]).join(', ')].filter(Boolean).join('\n');h=h.replace('</h3>',`</h3><a class="trlink" data-noi18n href="${esc(translateUrl(trTxt))}" target="_blank" rel="noopener">🌐 ${esc(TRLABEL[getLang()]||'')}</a>`)}
  $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div>${h}${x.user?userBlock(x):''}${fixBlock(x)}${reviewBlock(x)}${discussBlock(x)}<div class="acts"><button data-heart="${id}" class="${S.saved.has(id)?'':'pri'}">${S.saved.has(id)?'찜 해제':'찜하기'}</button><button data-copy="${id}">정보 복사</button></div>`;
  $('#sheetBody').dataset.id=id;
  if(!$('#sheet').open)$('#sheet').showModal();
 }
+const TRLABEL={en:'Translate with Google',ja:'Google翻訳で見る',zh:'用谷歌翻译查看'};
 function toast(t){
  const e=$('#toast'),d=document.querySelector('dialog[open]'); // 모달 dialog가 열려있으면 top layer라서 그 안으로 옮겨야 토스트가 가려지지 않음
  if(d&&!d.contains(e))d.appendChild(e);
@@ -989,6 +999,7 @@ document.addEventListener('click',ev=>{
  else if(ds.logout){api({action:'logout',session:SESSION}).catch(()=>{});logoutLocal();toast('로그아웃했어요. 이 기기의 찜은 그대로 남아요');render()}
  else if(ds.leave){if(!confirm('탈퇴하면 서버에 저장된 내 찜과 로그인 정보가 바로 지워져요. 이 기기의 찜은 남아요. 탈퇴할까요?'))return;api({action:'leave',session:SESSION}).then(r=>{logoutLocal();toast(r.msg||'탈퇴했어요');render()},()=>toast('탈퇴하지 못했어요. 잠시 후 다시 해 주세요'))}
  else if(ds.theme2){setTheme(ds.theme2)}
+ else if(ds.lang2){changeLang(ds.lang2)}
  else if(ds.nick){editNick()}
  else if(ds.install){doInstall()}
  else if(ds.digest){toggleDigest()}
@@ -1022,6 +1033,9 @@ const pickCoast=()=>{if(S.region!=='all')S.coast=SEA_OF[S.region]||'W'};
 pickCoast();
 $('#region').addEventListener('change',e=>{S.region=e.target.value;S.sgg='all';pickCoast();store.set('region',S.region);fillSgg();render();syncDigestRegion()});
 $('#sgg').addEventListener('change',e=>{S.sgg=e.target.value;render()});
+function changeLang(l){setLang(l);$('#lang').value=getLang();render();const op=$('#sheet').open&&$('#sheetBody').dataset.id;if(op&&find(op))openSheet(op)}
+$('#lang').value=getLang();
+$('#lang').addEventListener('change',e=>changeLang(e.target.value));
 fillSgg();
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 render();
