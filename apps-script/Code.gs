@@ -20,6 +20,7 @@
  *    처음 쓴 사람이 주인. 같은 사람이 로그인하면 그 기기의 닉네임에 계정이 덧붙어서, 로그아웃해도(그 기기) / 다른 기기에서 로그인해도 계속 쓸 수 있음.
  *    다른 사람이 같은 닉네임(띄어쓰기·대소문자 무시)을 쓰면 막힘. 한 사람당 5개까지. 시트에서 행을 지우면 그 닉네임은 다시 비게 됨.
  *    '동네마실·운영자·관리자' 등 예약어는 관리자 키가 저장된 기기(관리자 페이지에 키를 넣은 브라우저)에서만 쓸 수 있음.
+ *  - 제보 검증: 이름에 다른 종류 낱말(축제·시장·캠핑·맨발 등)이 있으면 종류를 다시 고르게 함(suggest). 장날은 끝자리 쌍(2·7), 축제는 날짜 순서·기간 확인.
  *  - 정보 수정 제보(사진으로 운영시간 등 알려 주기): '정보수정' 탭. 관리자 페이지에서 고친 내용을 적고 '반영'하면 앱에 바로 보입니다.
  *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
  *  - 금칙어: 기본 목록 + 관리자 페이지 '금칙어'에서 추가한 단어(스크립트 속성 BAD_EXTRA)
@@ -247,11 +248,29 @@ function deleteDiscuss(b) {
   return { ok: false, msg: '찾을 수 없어요.' };
 }
 
+// 이름으로 종류 판별 (앱 index.html 의 KIND_RE 와 같은 규칙)
+const KIND_RE = {market:/시장|장터|오일장|[0-9]\s*일장|장날|직거래|난장|도깨비장/i,walk:/맨발|황토|황톳|흙길|마사토|산책로|둘레길|숲길|걷기|갯벌|트레킹|길$/i,festival:/축제|페스티벌|festival|공연|문화제|박람회|콘서트|음악회|불꽃|한마당|잔치|축전|전시회|행사/i,camp:/캠핑|캠프|야영|글램핑|카라반|오토캠|차박|camp/i};
+const KIND_NAME = { market: '장날', walk: '맨발길', festival: '축제', camp: '캠핑장' };
+function kindGuess(kind, n) { n = String(n || ''); if (KIND_RE[kind].test(n)) return ''; return Object.keys(KIND_RE).find(k => k !== kind && KIND_RE[k].test(n)) || ''; }
+function placeCheck(kind, n, d) {
+  const sug = kindGuess(kind, n);
+  if (sug) return { ok: false, suggest: sug, msg: "이름을 보니 '" + KIND_NAME[sug] + "' 제보 같아요. 종류를 다시 골라 주세요." };
+  if (kind === 'market') { const ds = (String(d.days || '').match(/\d+/g) || []).map(x => +x % 10 || 10); if (!ds.some(a => a <= 5 && ds.includes(a + 5))) return { ok: false, msg: '장날 끝자리를 적어 주세요 (예: 2·7)' }; }
+  if (kind === 'festival') {
+    const re = /^\d{4}-\d{2}-\d{2}$/, st = String(d.start || ''), en = String(d.end || st);
+    if (!re.test(st) || !re.test(en)) return { ok: false, msg: '시작일을 골라 주세요.' };
+    if (en < st) return { ok: false, msg: '종료일이 시작일보다 빨라요.' };
+    const day = 864e5, s0 = new Date(st).getTime(), now = Date.now();
+    if (s0 < now - 60 * day || s0 > now + 400 * day || new Date(en).getTime() - s0 > 180 * day) return { ok: false, msg: '날짜를 다시 확인해 주세요.' };
+  }
+  return { ok: true };
+}
 function addPlace(b) {
   const kind = ['market', 'walk', 'festival', 'camp'].includes(b.kind) ? b.kind : '';
   const n = clip(b.n, 60), a = clip(b.a, 100), name = clip(b.name, 20);
   if (!kind || !n || !a || !name) return { ok: false, msg: '종류, 이름, 위치, 닉네임을 모두 적어 주세요.' };
   const detail = b.detail || {};
+  const pc = placeCheck(kind, n, detail); if (!pc.ok) return pc;
   const bad = check([n, a, name, detail.info || ''].join(' ')); if (bad) return { ok: false, msg: bad };
   const src = /^https?:\/\//.test(b.src || '') ? clip(b.src, 300) : '';
   const photos = savePhotos(b.photos);

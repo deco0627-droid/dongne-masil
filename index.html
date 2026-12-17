@@ -842,8 +842,8 @@ function linksBlock(key){
  return `<h4>더 알아보기</h4><div class="src">${cards.map(it=>`<a href="${esc(it.u)}" target="_blank" rel="noopener"><b>${esc(it.t)}</b><span>${LINK_CAT[it.c]}${it.s?' · '+esc(it.s):''}</span></a>`).join('')}</div>`;
 }
 const STATUS_TXT=s=>s==='확인됨'||s==='공공데이터 일치'||s==='주민 확인'?'확인됨':'확인 전';
-function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts,p.vpn)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}${STATUS_TXT(p.status)==='확인됨'?'':'<p class="note" style="margin:6px 0">실제로 가 보셨나요? 다른 주민 2명이 확인하면 \'확인됨\'으로 바뀌어요.</p>'}<div class="cfrow"><button class="wbtn cfbtn" data-confirm="${esc(p.id)}" ${(store.get('confirmed',[])).includes(p.id)?'disabled':''}>👍 저도 확인했어요</button><b class="cfn">${+p.confirms||0}</b></div><button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
-const ub=x=>x.user?`<span class="tag ${STATUS_TXT(x.user.status)==='확인됨'?'ok':'wait'}">주민 제보 · ${STATUS_TXT(x.user.status)}</span>`:'';
+function userBlock(x){const p=x.user;return `<h4>🙋 ${esc(p.name||'주민')}님이 알려 준 곳</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts,p.vpn)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}${STATUS_TXT(p.status)==='확인됨'?'':'<p class="note" style="margin:6px 0">실제로 가 보셨나요? 다른 주민 2명이 확인하면 \'확인됨\'으로 바뀌어요.</p>'}<div class="cfrow"><button class="wbtn cfbtn" data-confirm="${esc(p.id)}" ${(store.get('confirmed',[])).includes(p.id)?'disabled':''}>👍 저도 확인했어요</button><b class="cfn">${+p.confirms||0}</b></div><button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
+const ub=x=>x.user?`<span class="tag ${STATUS_TXT(x.user.status)==='확인됨'?'ok':'wait'}">🙋 ${esc(x.user.name||'주민')}님 제보 · ${STATUS_TXT(x.user.status)}</span>`:'';
 function mergePlaces(){
  MARKETS=MARKETS.filter(x=>!x.user);WALKS.splice(0,WALKS.length,...WALKS.filter(x=>!x.user));EVENTS=EVENTS.filter(x=>!x.user);CAMPS=CAMPS.filter(x=>!x.user);
  for(const p of COMM.places||[]){const d=p.detail||{},ll=d.lat&&d.lng?{lat:+d.lat,lng:+d.lng}:{};
@@ -897,6 +897,10 @@ function openFix(id){
  <label for="f-name">닉네임</label><input id="f-name" maxlength="20" value="${esc(store.get('nick',''))}" autocomplete="nickname">
  ${formTail(`data-open="${id}"`)}`;
 }
+// 이름으로 종류 판별: 고른 종류 낱말이 이름에 없고 다른 종류 낱말이 있으면 그 종류를 돌려줌 (서버 Code.gs 와 같은 규칙)
+const KIND_RE={market:/시장|장터|오일장|[0-9]\s*일장|장날|직거래|난장|도깨비장/i,walk:/맨발|황토|황톳|흙길|마사토|산책로|둘레길|숲길|걷기|갯벌|트레킹|길$/i,festival:/축제|페스티벌|festival|공연|문화제|박람회|콘서트|음악회|불꽃|한마당|잔치|축전|전시회|행사/i,camp:/캠핑|캠프|야영|글램핑|카라반|오토캠|차박|camp/i};
+const kindGuess=(kind,n)=>{n=String(n||'');if(KIND_RE[kind]?.test(n))return '';return Object.keys(KIND_RE).find(k=>k!==kind&&KIND_RE[k].test(n))||''};
+const switchBtn=k=>{$('#f-msg').insertAdjacentHTML('beforeend',` <button type="button" class="wbtn" data-switchkind="${k}">${KIND[k]} 제보로 바꾸기</button>`)};
 function openPlace(kind){
  S.form={kind};const f=kind==='market'?`<label for="p-days">장날 (끝자리)</label><input id="p-days" placeholder="예: 2·7" maxlength="10">`
   :kind==='festival'?`<div class="two"><div><label for="p-start">시작일</label><input id="p-start" type="date"></div><div><label for="p-end">종료일</label><input id="p-end" type="date"></div></div>`
@@ -917,7 +921,7 @@ async function submitForm(form){
  const msg=t=>{$('#f-msg').textContent=t};const fail=t=>{$('#f-go').disabled=false;$('#fwait').hidden=true;return msg(t)};const name=$('#f-name').value.trim();
  if(!name)return msg('닉네임을 적어 주세요.');
  const texts=[name,...[...form.querySelectorAll('input:not([type=file]):not([type=url]),textarea')].map(e=>e.value)].join(' ');
- if(badWord(texts))return msg('욕설이나 비방 표현은 올릴 수 없어요.');
+ if(badWord(texts))return msg('욕설이나 비방 표현은 올릴 수 없어요.');if(form.id==='pf'){const sg=kindGuess(S.form.kind,$('#p-n').value.trim());if(sg){msg(`이름을 보니 '${KIND[sg]}' 제보 같아요. 종류를 다시 골라 주세요.`);switchBtn(sg);return}}
  const files=[...$('#f-photo').files].slice(0,3);$('#f-go').disabled=true;$('#fwait').hidden=false;msg(files.length?'사진 줄이는 중…':'올리는 중…');
  try{
   const photos=[];for(const f of files)photos.push(await shrink(f));msg('올리는 중…');
@@ -933,9 +937,10 @@ async function submitForm(form){
    if(pw.length<4)return fail('비밀번호는 4자리 이상으로 적어 주세요.')
    const x=find(S.form.id);r=await api({action:'discuss',...base,target:S.form.id,targetName:x.n,text,pw})}
   else{const k=S.form.kind,n=$('#p-n').value.trim(),a=$('#p-a').value.trim();if(!n||!a)return fail('이름과 위치를 적어 주세요.')
-   const detail={info:$('#p-info').value.trim()};if(k==='market')detail.days=$('#p-days').value;if(k==='festival'){detail.start=$('#p-start').value;detail.end=$('#p-end').value;if(!detail.start)return fail('시작일을 골라 주세요.')}if(k==='walk'){detail.soil=$('#p-soil').value;detail.wash=$('#p-wash').checked}if(k==='camp'){detail.type=$('#p-type').value.trim();detail.fee=$('#p-fee').value.trim()}
+   const sug=kindGuess(k,n);if(sug){fail(`이름을 보니 '${KIND[sug]}' 제보 같아요. 종류를 다시 골라 주세요.`);switchBtn(sug);return}
+   const detail={info:$('#p-info').value.trim()};if(k==='market'){detail.days=$('#p-days').value;if(!parseDays(detail.days))return fail('장날 끝자리를 적어 주세요 (예: 2·7)')}if(k==='festival'){detail.start=$('#p-start').value;detail.end=$('#p-end').value;if(!detail.start)return fail('시작일을 골라 주세요.');if(detail.end&&detail.end<detail.start)return fail('종료일이 시작일보다 빨라요.')}if(k==='walk'){detail.soil=$('#p-soil').value;detail.wash=$('#p-wash').checked}if(k==='camp'){detail.type=$('#p-type').value.trim();detail.fee=$('#p-fee').value.trim()}
    if(S.form.lat){detail.lat=S.form.lat;detail.lng=S.form.lng}r=await api({action:'place',...base,kind:k,n,a,detail,src:$('#p-src').value.trim()})}
-  if(!r.ok)return fail(r.msg||'올리지 못했어요.');
+  if(!r.ok){fail(r.msg||'올리지 못했어요.');if(r.suggest&&KIND[r.suggest])switchBtn(r.suggest);return}
   $('#fwait').hidden=true;toast(r.msg||'올렸어요');await loadComm();
   if(form.id==='rf'||form.id==='xf'||form.id==='df')openSheet(S.form.id);else $('#sheet').close();
  }catch(e){fail('올리지 못했어요. 잠시 후 다시 해 주세요.')}
@@ -1036,6 +1041,7 @@ document.addEventListener('click',ev=>{
  else if(ds.cond){S.form.cond=S.form.cond===ds.cond?'':ds.cond;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cond===S.form.cond))}
  else if(ds.pick){const [k,v]=ds.pick.split(':');S.form[k]=S.form[k]===v?'':v;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pick===k+':'+S.form[k]))}
  else if(ds.gps){const m=$('#p-gpsmsg');if(!navigator.geolocation){m.textContent='위치를 가져오지 못했어요.'}else{m.textContent='위치 찾는 중…';navigator.geolocation.getCurrentPosition(p=>{S.form.lat=+p.coords.latitude.toFixed(5);S.form.lng=+p.coords.longitude.toFixed(5);m.textContent='위치를 넣었어요. 지도와 주변 주차장 안내에 쓰여요.'},()=>{m.textContent='위치를 가져오지 못했어요.'},{enableHighAccuracy:true,timeout:10000})}}
+ else if(ds.switchkind){const keep={n:$('#p-n').value,a:$('#p-a').value,info:$('#p-info').value,src:$('#p-src').value,name:$('#f-name').value,lat:S.form.lat,lng:S.form.lng};openPlace(ds.switchkind);$('#p-n').value=keep.n;$('#p-a').value=keep.a;$('#p-info').value=keep.info;$('#p-src').value=keep.src;$('#f-name').value=keep.name;if(keep.lat){S.form.lat=keep.lat;S.form.lng=keep.lng;$('#p-gpsmsg').textContent='위치를 넣었어요. 지도와 주변 주차장 안내에 쓰여요.'}}
  else if(ds.confirm){t.disabled=true;api({action:'confirm',id:ds.confirm}).then(r=>{toast(r.msg||'확인했어요');if(r.ok){const l=store.get('confirmed',[]);if(!l.includes(ds.confirm)){l.push(ds.confirm);store.set('confirmed',l.slice(-300))}const n=t.parentNode.querySelector('.cfn');if(n&&r.confirms!=null)n.textContent=r.confirms;loadComm()}else t.disabled=false},()=>{toast('확인하지 못했어요');t.disabled=false})}
  else if(ds.report){const [kind,id]=ds.report.split(':');t.disabled=true;api({action:'report',kind,id}).then(r=>toast(r.msg||'신고했어요'),()=>toast('신고하지 못했어요'))}
  else if(ds.tday){S.tday=ds.tday;const op=$('#sheet').open&&$('#sheetBody').dataset.id;render();if(op)openSheet(op)}
