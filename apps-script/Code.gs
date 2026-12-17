@@ -13,7 +13,9 @@
  *  - 두 번째 확인에서 '계속 공개' → 더는 자동으로 숨기지 않음 / '삭제' → 시트 행과 사진을 바로 지움
  *  - setup 실행 기록(로그)에 나오는 관리자 키를 관리자 페이지에 넣으면 신고함·비공개 후기를 볼 수 있습니다.
  *  - 시트에서 직접 hidden 칸을 TRUE 로 바꿔도 숨겨집니다.
- *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 확인됨 / 반려 (반려는 앱에서 숨김)
+ *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 주민 확인 / 확인됨 / 반려 (반려는 앱에서 숨김)
+ *  - 제보는 올리는 즉시 앱 목록에 추가됨. 다른 기기 2곳이 '저도 확인했어요'를 누르면 확인 대기 → 주민 확인(앱에서 '확인됨').
+ *    누른 기기는 confirmers 칸에 기기 번호를 바꾼 값(해시)으로만 남김. 올린 사람 본인 기기는 확인할 수 없음.
  *  - 정보 수정 제보(사진으로 운영시간 등 알려 주기): '정보수정' 탭. 관리자 페이지에서 고친 내용을 적고 '반영'하면 앱에 바로 보입니다.
  *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
  *  - 금칙어: 기본 목록 + 관리자 페이지 '금칙어'에서 추가한 단어(스크립트 속성 BAD_EXTRA)
@@ -34,7 +36,7 @@
 
 const SITE = 'https://deco0627-droid.github.io/dongne-masil/';
 const REVIEW_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'rating', 'cond', 'text', 'photos', 'public', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
-const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn'];
+const PLACE_COLS = ['id', 'ts', 'kind', 'n', 'a', 'detail', 'src', 'photos', 'name', 'country', 'status', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn', 'confirms', 'confirmers'];
 const FIX_COLS = ['id', 'ts', 'target', 'targetName', 'field', 'text', 'photos', 'name', 'country', 'status', 'answer', 'client', 'tz', 'vpn'];
 const DISCUSS_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'text', 'photos', 'reports', 'hidden', 'client', 'review', 'tz', 'vpn', 'pwh'];
 const MEMBER_COLS = ['uid', 'ts', 'saved', 'sessions', 'last'];
@@ -77,7 +79,7 @@ function doGet(e) {
     id: r.id, ts: r.ts, target: r.target, name: r.name, country: r.country, rating: +r.rating || 0, cond: r.cond, text: r.text, vpn: isTrue(r.vpn),
     photos: String(r.photos || '').split(' ').filter(Boolean) }));
   const places = rows('제보').filter(r => state(r) === 'shown' && r.status !== '반려').map(r => ({
-    id: r.id, ts: r.ts, kind: r.kind, n: r.n, a: r.a, detail: safeJson(r.detail), src: r.src, name: r.name, country: r.country, status: r.status, vpn: isTrue(r.vpn),
+    id: r.id, ts: r.ts, kind: r.kind, n: r.n, a: r.a, detail: safeJson(r.detail), src: r.src, name: r.name, country: r.country, status: r.status, vpn: isTrue(r.vpn), confirms: +r.confirms || 0,
     photos: String(r.photos || '').split(' ').filter(Boolean) }));
   const fixes = rows('정보수정').filter(r => r.status === '반영' && r.answer).map(r => ({ id: r.id, ts: r.ts, target: r.target, field: r.field, answer: r.answer, name: r.name }));
   const discussions = rows('토론').filter(r => state(r) === 'shown').map(r => ({
@@ -95,6 +97,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (b.action === 'report') return report(b);
+    if (b.action === 'confirm') return json(confirmPlace(b));
     if (b.action === 'moderate') return moderate(b);
     if (['login', 'me', 'saveFav', 'logout', 'leave'].includes(b.action)) return json(member(b));
     if (b.action === 'subscribe') return json(subscribe(b));
@@ -249,6 +252,28 @@ function addPlace(b) {
   append('제보', PLACE_COLS, { id, ts: new Date().toISOString(), kind, n, a, detail: JSON.stringify(cleanDetail(detail)), src, photos: photos.join(' '),
     name, country: clip(b.country, 2).toUpperCase(), status, reports: 0, hidden: false, client: clip(b.client, 40), ...net(b) });
   return { ok: true, id, status, msg: status === '공공데이터 일치' ? '공공데이터와 일치해서 바로 올렸어요.' : '올렸어요. 확인 전까지 주민 제보로 표시돼요.' };
+}
+
+// 다른 주민 확인: 기기당 한 번, 본인 제보 제외, 2명이면 '주민 확인'
+function confirmPlace(b) {
+  const client = clip(b.client, 40);
+  if (!client) return { ok: false, msg: '잠시 후 다시 해 주세요.' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('제보'); if (!sh) return { ok: false, msg: '찾을 수 없어요.' };
+  const data = sh.getDataRange().getValues(), head = data[0], c = k => head.indexOf(k);
+  if (c('confirms') < 0) return { ok: false, msg: '서버 준비가 필요해요 (setup 실행).' };
+  const me = sha(client).slice(0, 12);
+  for (let i = 1; i < data.length; i++) if (String(data[i][c('id')]) === String(b.id)) {
+    if (String(data[i][c('client')]) === client) return { ok: false, msg: '직접 올린 제보는 확인할 수 없어요.' };
+    const who = String(data[i][c('confirmers')] || '').split(',').filter(Boolean);
+    if (who.includes(me)) return { ok: true, msg: '이미 확인했어요.', confirms: who.length };
+    who.push(me);
+    sh.getRange(i + 1, c('confirmers') + 1).setValue(who.join(','));
+    sh.getRange(i + 1, c('confirms') + 1).setValue(who.length);
+    if (who.length >= 2 && data[i][c('status')] === '확인 대기') sh.getRange(i + 1, c('status') + 1).setValue('주민 확인');
+    CacheService.getScriptCache().remove('list');
+    return { ok: true, msg: '확인했어요. 고마워요!', confirms: who.length };
+  }
+  return { ok: false, msg: '찾을 수 없어요.' };
 }
 
 // ── 푸시 알림 (Firebase Cloud Messaging) ──
@@ -407,6 +432,8 @@ function cleanDetail(d) {
   const o = {};
   ['days', 'start', 'end', 'soil', 'info', 'tel', 'type', 'fee'].forEach(k => { if (d[k] != null) o[k] = clip(String(d[k]), k === 'info' ? 400 : 40); });
   if (d.wash != null) o.wash = !!d.wash;
+  const lat = +d.lat, lng = +d.lng; // 대한민국 범위 안의 좌표만
+  if (lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132) { o.lat = Math.round(lat * 1e5) / 1e5; o.lng = Math.round(lng * 1e5) / 1e5; }
   return o;
 }
 // ── 구글 로그인 (고유번호를 바꾼 값만 저장) ──

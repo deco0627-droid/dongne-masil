@@ -242,6 +242,8 @@ h4 small{font-weight:400;color:var(--sub)}
 .agree{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-top:4px}.agree input{width:auto;min-height:auto}
 #gbtn.dim{opacity:.4;pointer-events:none;transition:opacity .15s}
 .fixes{display:grid;gap:8px}.fixes div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gam);border-radius:12px;padding:10px 12px;display:grid;gap:2px}.fixes small{color:var(--sub);font-size:12px}
+.pcard{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:14px;margin:16px 0}.pcard b{font-size:16px}.pcard p{margin:4px 0 10px;color:var(--sub);font-size:14px}.pchips{display:flex;flex-wrap:wrap;gap:8px}.pchips button{border:1px solid var(--line);background:var(--app);border-radius:999px;padding:8px 14px;min-height:40px;font-weight:700;color:var(--ink)}
+.cfrow{display:flex;align-items:center;gap:10px;margin:6px 0}.cfrow .cfbtn{flex:1;margin:0}.cfn{font-size:18px;min-width:24px;text-align:center}
 .fixbtn{color:var(--ink,inherit)!important;font-weight:600!important}
 .wbtn{width:100%;min-height:48px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;color:var(--gam)}
 .frm{display:grid;gap:4px}
@@ -559,6 +561,7 @@ function home(){
  <div class="row">${ws.map((x,i)=>{const sc=weatherScore(wxOn(x.r,d),'walk');return `<button class="walkcard" data-open="${x.id}">${walkArt(x,i)}<div><h3>${esc(x.n)}</h3><p>${esc(x.s)}${x.km?' · '+kmTxt(x):''}${x.wash?' · 세족장':''}</p>${sc?`<div class="scores"><span class="sc">${dot(sc)}맨발 ${sc.label}${why1(sc)}</span></div>`:''}</div></button>`}).join('')||'<p class="empty" style="flex:1">이 지역 맨발길을 모으는 중이에요.</p>'}</div>
  <h2>다가오는 축제·공연<button data-go="event">전체보기</button></h2>
  <div class="list">${ev.map(eItem).join('')||'<p class="empty">이 지역 행사를 모으는 중이에요.</p>'}</div>
+ ${CFG.reviewApi?`<div class="pcard"><b>우리 동네에 숨은 장터·맨발길·축제가 있나요?</b><p>알려 주시면 바로 목록에 올라가요.</p><div class="pchips">${['market','walk','festival','camp'].map(k=>`<button data-propose="${k}">+ ${KIND[k]}</button>`).join('')}</div></div>`:''}
  <p class="note">${SRC?`장날: ${esc(SRC.source)} (${esc(SRC.updated)} 기준). `:''}${FEST?`축제: ${esc(FEST.source)}. `:'축제·공연은 예시예요. '}방문 전 시장·기관에 꼭 확인하세요.</p>`;
 }
 function mList(){
@@ -827,16 +830,16 @@ function linksBlock(key){
  if(!cards.length)return '';
  return `<h4>더 알아보기</h4><div class="src">${cards.map(it=>`<a href="${esc(it.u)}" target="_blank" rel="noopener"><b>${esc(it.t)}</b><span>${LINK_CAT[it.c]}${it.s?' · '+esc(it.s):''}</span></a>`).join('')}</div>`;
 }
-const STATUS_TXT=s=>s==='확인됨'||s==='공공데이터 일치'?'확인됨':'확인 전';
-function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts,p.vpn)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}<button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
+const STATUS_TXT=s=>s==='확인됨'||s==='공공데이터 일치'||s==='주민 확인'?'확인됨':'확인 전';
+function userBlock(x){const p=x.user;return `<h4>주민 제보</h4><div class="ub"><div class="rvh">${who(p.name,p.country,p.ts,p.vpn)}<span class="tag ${STATUS_TXT(p.status)==='확인됨'?'ok':'wait'}">${esc(p.status||'확인 대기')}</span></div>${p.detail?.info?`<p>${esc(p.detail.info)}</p>`:''}${photosHtml(p.photos,x.n+' 사진')}${p.src?`<p class="note"><a href="${esc(p.src)}" target="_blank" rel="noopener">제보자가 단 출처</a></p>`:''}${STATUS_TXT(p.status)==='확인됨'?'':'<p class="note" style="margin:6px 0">실제로 가 보셨나요? 다른 주민 2명이 확인하면 \'확인됨\'으로 바뀌어요.</p>'}<div class="cfrow"><button class="wbtn cfbtn" data-confirm="${esc(p.id)}" ${(store.get('confirmed',[])).includes(p.id)?'disabled':''}>👍 저도 확인했어요</button><b class="cfn">${+p.confirms||0}</b></div><button class="rep" data-report="place:${esc(p.id)}">잘못된 정보 신고</button></div>`}
 const ub=x=>x.user?`<span class="tag ${STATUS_TXT(x.user.status)==='확인됨'?'ok':'wait'}">주민 제보 · ${STATUS_TXT(x.user.status)}</span>`:'';
 function mergePlaces(){
  MARKETS=MARKETS.filter(x=>!x.user);WALKS.splice(0,WALKS.length,...WALKS.filter(x=>!x.user));EVENTS=EVENTS.filter(x=>!x.user);CAMPS=CAMPS.filter(x=>!x.user);
- for(const p of COMM.places||[]){const d=p.detail||{};
-  if(p.kind==='market')MARKETS.push({id:'mu'+p.id,n:p.n,a:p.a,d:parseDays(d.days)||[],t:[],user:p});
-  else if(p.kind==='walk')WALKS.push({id:'wu'+p.id,n:p.n,a:p.a,km:0,s:d.soil||'흙길',wash:!!d.wash,info:'',src:[{t:'주민 제보',u:''}],user:p});
-  else if(p.kind==='festival'&&d.start)EVENTS.push({id:'fu'+p.id,n:p.n,start:d.start,end:d.end||d.start,place:p.a,a:p.a,desc:'',k:'주민 제보',user:p});
-  else if(p.kind==='camp')CAMPS.push({id:'cu'+p.id,n:p.n,a:p.a,type:d.type||'',fee:d.fee||'',info:d.info||'',user:p});
+ for(const p of COMM.places||[]){const d=p.detail||{},ll=d.lat&&d.lng?{lat:+d.lat,lng:+d.lng}:{};
+  if(p.kind==='market')MARKETS.push({id:'mu'+p.id,n:p.n,a:p.a,d:parseDays(d.days)||[],t:[],...ll,user:p});
+  else if(p.kind==='walk')WALKS.push({id:'wu'+p.id,n:p.n,a:p.a,km:0,s:d.soil||'흙길',wash:!!d.wash,info:'',src:[{t:'주민 제보',u:''}],...ll,user:p});
+  else if(p.kind==='festival'&&d.start)EVENTS.push({id:'fu'+p.id,n:p.n,start:d.start,end:d.end||d.start,place:p.a,a:p.a,desc:d.info||'',k:'주민 제보',...ll,user:p});
+  else if(p.kind==='camp')CAMPS.push({id:'cu'+p.id,n:p.n,a:p.a,type:d.type||'',fee:d.fee||'',info:d.info||'',...ll,user:p});
  }
  norm(MARKETS);norm(WALKS);norm(EVENTS);norm(CAMPS);
 }
@@ -890,12 +893,12 @@ function openPlace(kind){
   :`<label for="p-soil">바닥</label><select id="p-soil">${['황토','흙길','숲길','모래','갯벌','마사토'].map(s=>`<option>${s}</option>`).join('')}</select><label class="ck"><input id="p-wash" type="checkbox"> 세족장이 있어요</label>`;
  $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div><span class="kind">새 ${KIND[kind]} 제보</span><h3>우리 동네 ${KIND[kind]} 알려 주기</h3>
  <form id="pf" class="frm" novalidate><label for="p-n">이름</label><input id="p-n" maxlength="60" placeholder="${kind==='market'?'예: OO5일장':kind==='walk'?'예: OO공원 황톳길':kind==='camp'?'예: OO오토캠핑장':'예: OO벚꽃축제'}">
- <label for="p-a">위치 (주소)</label><input id="p-a" maxlength="100" placeholder="예: 경기 양평군 양평읍 ...">${f}
+ <label for="p-a">위치 (주소)</label><input id="p-a" maxlength="100" placeholder="예: 경기 양평군 양평읍 ..."><button type="button" class="wbtn" data-gps="1">📍 지금 있는 곳 좌표 넣기</button><small id="p-gpsmsg" class="note" style="margin:0"></small>${f}
  <label for="p-info">설명</label><textarea id="p-info" maxlength="400" rows="3"></textarea>
  <label for="p-src">출처 링크 (구청 공지, 기사 등 · 선택)</label><input id="p-src" type="url" maxlength="300" placeholder="https://">
  <label for="f-name">닉네임 (올린 사람으로 표시)</label><input id="f-name" maxlength="20" value="${esc(store.get('nick',''))}">
  ${formTail('data-closesheet="1"')}
- <p class="note">공공데이터와 이름이 맞으면 바로 '확인됨'으로, 아니면 '확인 전'으로 다른 색으로 표시돼요.</p>`;
+ <p class="note">올리면 바로 목록에 추가돼요. 공공데이터와 이름이 맞거나 다른 주민 2명이 확인하면 '확인됨', 그 전에는 '확인 전'으로 다른 색으로 표시돼요. 잘못된 제보는 신고 2건이면 숨겨져요.</p>`;
  if(!$('#sheet').open)$('#sheet').showModal();
 }
 const walk2=f=>f.id[0]==='w'?f.cond:[f.pk&&'주차 '+f.pk,f.fd&&'먹거리 '+f.fd].filter(Boolean).join('·');
@@ -920,7 +923,7 @@ async function submitForm(form){
    const x=find(S.form.id);r=await api({action:'discuss',...base,target:S.form.id,targetName:x.n,text,pw})}
   else{const k=S.form.kind,n=$('#p-n').value.trim(),a=$('#p-a').value.trim();if(!n||!a)return fail('이름과 위치를 적어 주세요.')
    const detail={info:$('#p-info').value.trim()};if(k==='market')detail.days=$('#p-days').value;if(k==='festival'){detail.start=$('#p-start').value;detail.end=$('#p-end').value;if(!detail.start)return fail('시작일을 골라 주세요.')}if(k==='walk'){detail.soil=$('#p-soil').value;detail.wash=$('#p-wash').checked}if(k==='camp'){detail.type=$('#p-type').value.trim();detail.fee=$('#p-fee').value.trim()}
-   r=await api({action:'place',...base,kind:k,n,a,detail,src:$('#p-src').value.trim()})}
+   if(S.form.lat){detail.lat=S.form.lat;detail.lng=S.form.lng}r=await api({action:'place',...base,kind:k,n,a,detail,src:$('#p-src').value.trim()})}
   if(!r.ok)return fail(r.msg||'올리지 못했어요.');
   $('#fwait').hidden=true;toast(r.msg||'올렸어요');await loadComm();
   if(form.id==='rf'||form.id==='xf'||form.id==='df')openSheet(S.form.id);else $('#sheet').close();
@@ -1021,6 +1024,8 @@ document.addEventListener('click',ev=>{
  else if(ds.star){S.form.rating=+ds.star;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.star<=S.form.rating))}
  else if(ds.cond){S.form.cond=S.form.cond===ds.cond?'':ds.cond;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cond===S.form.cond))}
  else if(ds.pick){const [k,v]=ds.pick.split(':');S.form[k]=S.form[k]===v?'':v;t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pick===k+':'+S.form[k]))}
+ else if(ds.gps){const m=$('#p-gpsmsg');if(!navigator.geolocation){m.textContent='위치를 가져오지 못했어요.'}else{m.textContent='위치 찾는 중…';navigator.geolocation.getCurrentPosition(p=>{S.form.lat=+p.coords.latitude.toFixed(5);S.form.lng=+p.coords.longitude.toFixed(5);m.textContent='위치를 넣었어요. 지도와 주변 주차장 안내에 쓰여요.'},()=>{m.textContent='위치를 가져오지 못했어요.'},{enableHighAccuracy:true,timeout:10000})}}
+ else if(ds.confirm){t.disabled=true;api({action:'confirm',id:ds.confirm}).then(r=>{toast(r.msg||'확인했어요');if(r.ok){const l=store.get('confirmed',[]);if(!l.includes(ds.confirm)){l.push(ds.confirm);store.set('confirmed',l.slice(-300))}const n=t.parentNode.querySelector('.cfn');if(n&&r.confirms!=null)n.textContent=r.confirms;loadComm()}else t.disabled=false},()=>{toast('확인하지 못했어요');t.disabled=false})}
  else if(ds.report){const [kind,id]=ds.report.split(':');t.disabled=true;api({action:'report',kind,id}).then(r=>toast(r.msg||'신고했어요'),()=>toast('신고하지 못했어요'))}
  else if(ds.tday){S.tday=ds.tday;const op=$('#sheet').open&&$('#sheetBody').dataset.id;render();if(op)openSheet(op)}
  else if(ds.day!==undefined){}
