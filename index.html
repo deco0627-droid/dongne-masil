@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>동네마실</title>
-<meta name="claude:search" content="동네마실은 전국 5일장 장날 달력, 맨발걷기 황톳길 안내, 지역 축제와 공연 정보를 날씨와 함께 보여 주는 모바일 생활 앱입니다. 날짜를 고르면 그날 열리는 장과 나들이·맨발걷기 날씨 점수를 보고, 출처가 달린 황톳길 정보와 작년 축제 기록을 확인하며, 카카오맵·네이버지도·구글지도로 길을 찾고, 갯벌·해변 맨발길의 이달 물때표와 간조·만조 시각을 볼 수 있습니다. 지역은 시도와 시·군·구로 고를 수 있습니다. 감빛 주황의 친근한 동네 앱 화면에 하단 탭, 카드 목록, 상세 시트가 있습니다.">
+<meta name="claude:search" content="동네마실은 전국 5일장 장날 달력, 맨발걷기 황톳길 안내, 캠핑장 정보, 지역 축제와 공연 정보를 날씨와 함께 보여 주는 모바일 생활 앱입니다. 날짜를 고르면 그날 열리는 장과 나들이·맨발걷기 날씨 점수를 보고, 출처가 달린 황톳길 정보와 작년 축제 기록을 확인하며, 글램핑·카라반·일반야영장 등 캠핑장 정보를 살펴보고, 카카오맵·네이버지도·구글지도로 길을 찾고, 갯벌·해변 맨발길의 이달 물때표와 간조·만조 시각을 볼 수 있습니다. 지역은 시도와 시·군·구로 고를 수 있습니다. 감빛 주황의 친근한 동네 앱 화면에 하단 탭, 카드 목록, 상세 시트가 있습니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -247,7 +247,7 @@ h4 small{font-weight:400;color:var(--sub)}
 <body>
 <div id="app">
 <header>
-  <p class="logo">동네마실<small>장날 · 맨발길 · 축제</small></p>
+  <p class="logo">동네마실<small>맨발길 · 장날 · 캠핑장 · 축제</small></p>
   <select id="region" aria-label="지역 선택">
     <option value="all">전국</option>
   </select>
@@ -487,7 +487,7 @@ function tidePanel(coast,title,code){
 }
 function home(){
  const d=addD(today,S.day),ms=marketsOn(d),w=wxOn(S.region,d);
- const ev=upcoming().slice(0,3),ws=WALKS.filter(inR);
+ const ev=upcoming().slice(0,3),ws=WALKS.filter(inR),cps=CAMPS.filter(inR);
  const skin='#f6cfa6',face=`<path d="M41 44q3-3 6 0M53 44q3-3 6 0" stroke="#3a2416" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="39" cy="50" r="3" fill="#f2918a" opacity=".8"/><circle cx="61" cy="50" r="3" fill="#f2918a" opacity=".8"/>`;
  const stall=`<g transform="translate(20 30)"><rect x="8" y="40" width="4" height="70" fill="#7a3a1f"/><rect x="88" y="40" width="4" height="70" fill="#7a3a1f"/><path d="M0 40L14 6h72l14 34z" fill="#fff"/>${[0,1,2,3].map(j=>`<path d="M${14+j*25} 6h9l-3.5 34h-14z" fill="#2f6b4f"/>`).join('')}<rect x="27" y="13" width="46" height="22" rx="11" fill="#fff" stroke="#2f6b4f" stroke-width="2"/><text x="50" y="30" text-anchor="middle" font-family="Jua,sans-serif" font-size="17" fill="#c9431d" letter-spacing="1">장터</text><path class="an awn" d="M0 40q12.5 10 25 0t25 0 25 0 25 0" fill="#2f6b4f"/><rect x="6" y="84" width="88" height="26" rx="3" fill="#8a4a26"/><circle class="an fruit" cx="26" cy="80" r="8" fill="#f6a14a"/><circle class="an fruit" style="animation-delay:.25s" cx="44" cy="80" r="8" fill="#e88a2e"/><circle class="an fruit" style="animation-delay:.5s" cx="62" cy="80" r="8" fill="#f6a14a"/><rect x="72" y="72" width="16" height="12" rx="2" fill="#f3e2c3"/><path d="M74 72l6-8 6 8" stroke="#2f6b4f" stroke-width="2" fill="none"/></g>`;
  const walker=`<g transform="translate(150 0)"><ellipse cx="50" cy="118" rx="50" ry="7" fill="#c8743f"/>${[[26,116],[16,119],[6,116]].map(([a,b],i)=>`<ellipse class="step" style="animation-delay:${i*.3}s" cx="${a}" cy="${b}" rx="3" ry="1.8" fill="#8a4a26"/>`).join('')}<g class="an bob">
@@ -505,7 +505,7 @@ function home(){
  const wx=w?`<div class="wx">${skyIco(w.sky)}<b>${esc(wxRegion(S.region).city)} ${wxSummary(w)}</b><div class="scores">${pill('나들이',weatherScore(w,'out'))}${pill('맨발걷기',weatherScore(w,'walk'))}${pill('야외 축제',weatherScore(w,'out'))}</div>${airLine(S.region,d)}${hourlyBlock(w,d)}</div>`:'';
  const HEAD=['오늘은 어디로 마실 갈까요?','장 보고, 맨발로 걷고, 축제 즐기고','발길 닿는 곳마다 행복한 하루','가까운 곳에 소소한 즐거움이 있어요','오늘도 가볍게 동네 한 바퀴','흙 밟고 바람 쐬러 나가 볼까요?','우리 동네 이야기가 열리는 날'];
  const evN=EVENTS.filter(x=>inR(x)&&x.start<=key(d)&&(x.end||x.start)>=key(d)).length;
- return `<section class="hero"><h1>${S.day===0?HEAD[(today.getDate()+today.getMonth())%HEAD.length]:md(d)+'엔 어디로 마실 갈까요?'}</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p><div class="hchips"><button data-go="market">장 서는 곳 <b>${ms.length}</b></button><button data-go="walk">맨발길 <b>${ws.length}</b></button><button data-go="event">축제·공연 <b>${evN}</b></button></div>${wx}${scene}</section>
+ return `<section class="hero"><h1>${S.day===0?HEAD[(today.getDate()+today.getMonth())%HEAD.length]:md(d)+'엔 어디로 마실 갈까요?'}</h1><p>${md(d)} ${WD[d.getDay()]}요일 · ${areaTxt()}</p><div class="hchips"><button data-go="market">장 서는 곳 <b>${ms.length}</b></button><button data-go="walk">맨발길 <b>${ws.length}</b></button><button data-go="camp">캠핑장 <b>${cps.length}</b></button><button data-go="event">축제·공연 <b>${evN}</b></button></div>${wx}${scene}</section>
  ${WX?.sample?'<p class="note">날씨는 예시예요. 공공데이터 인증키를 연결하면 기상청 예보로 바뀌어요.</p>':''}
  ${dayStrip('out')}
  <div class="list">${ms.length?ms.slice(0,6).map(mItem).join('')+(ms.length>6?`<button class="more" data-go="market">${ms.length-6}곳 더 보기</button>`:''):`<p class="empty">이 날은 장이 서지 않아요. 다른 날짜를 골라 보세요.</p>`}</div>
