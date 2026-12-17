@@ -699,12 +699,14 @@ const gReady=()=>!!(CFG.googleClientId&&CFG.reviewApi);
 let gisP=null;
 function loadGIS(){if(!gReady())return Promise.reject();if(gisP)return gisP;gisP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onerror=no;sc.onload=()=>{google.accounts.id.initialize({client_id:CFG.googleClientId,callback:onGoogle,ux_mode:'popup',auto_select:false});ok()};document.head.appendChild(sc)});return gisP}
 async function onGoogle(resp){toast('로그인하는 중…');const r=await api({action:'login',idToken:resp.credential}).catch(()=>({}));if(!r.ok)return toast(r.msg||'로그인하지 못했어요');
- SESSION=r.session;store.set('session',SESSION);const u=new Set([...S.saved,...(r.saved||[])]);S.saved=u;store.set('saved',[...u]);if(u.size!==(r.saved||[]).length)await syncFav();
+ SESSION=r.session;store.set('session',SESSION);adoptNick(r.nicks);const u=new Set([...S.saved,...(r.saved||[])]);S.saved=u;store.set('saved',[...u]);if(u.size!==(r.saved||[]).length)await syncFav();
  toast(r.isNew?'가입했어요. 이제 어느 기기에서든 내 찜이 보여요':'로그인했어요');render()}
 let favT;const queueFav=()=>{if(!SESSION)return;clearTimeout(favT);favT=setTimeout(syncFav,700)};
 async function syncFav(){if(!SESSION)return;const r=await api({action:'saveFav',session:SESSION,saved:[...S.saved]}).catch(()=>({}));if(r.relogin)logoutLocal()}
+// 이 기기에 닉네임이 없으면 계정에 연결된 닉네임을 가져옴
+function adoptNick(list){if(!store.get('nick','')&&Array.isArray(list)&&list.length)store.set('nick',String(list[0]))}
 function logoutLocal(){SESSION='';store.set('session','')}
-async function startMember(){if(!SESSION||!CFG.reviewApi)return;const r=await api({action:'me',session:SESSION}).catch(()=>({}));if(r.relogin){logoutLocal();if(location.hash==='#saved')render();return}
+async function startMember(){if(!SESSION||!CFG.reviewApi)return;const r=await api({action:'me',session:SESSION}).catch(()=>({}));if(r.relogin){logoutLocal();if(location.hash==='#saved')render();return}adoptNick(r.nicks);
  if(r.ok){S.saved=new Set(r.saved||[]);store.set('saved',[...S.saved]);if(location.hash==='#saved')render()}}
 function accountBox(){
  const keep=`<details class="what"><summary>로그인하면 무엇이 저장되나요?</summary><ul><li>구글 계정 고유번호를 알아볼 수 없게 바꾼 값과 찜 목록만 저장해요.</li><li>이메일·이름·사진·IP 주소는 저장하지 않아요.</li><li>회원 탈퇴를 누르면 서버에 있는 정보가 바로 지워져요.</li></ul><a href="privacy.html">개인정보 처리방침 전체 보기</a></details>`;

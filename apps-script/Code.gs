@@ -16,8 +16,9 @@
  *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 주민 확인 / 확인됨 / 반려 (반려는 앱에서 숨김)
  *  - 제보는 올리는 즉시 앱 목록에 추가됨. 다른 기기 2곳이 '저도 확인했어요'를 누르면 확인 대기 → 주민 확인(앱에서 '확인됨').
  *    누른 기기는 confirmers 칸에 기기 번호를 바꾼 값(해시)으로만 남김. 올린 사람 본인 기기는 확인할 수 없음.
- *  - 닉네임: '닉네임' 탭이 주인 명부. 처음 쓴 사람이 주인(구글 로그인 시 계정 기준 u:, 아니면 기기 기준 c: — 둘 다 해시값만 저장).
- *    다른 사람이 같은 닉네임(띄어쓰기·대소문자 무시)으로 글을 쓰면 막힘. 한 사람당 5개까지. 시트에서 행을 지우면 그 닉네임은 다시 비게 됨.
+ *  - 닉네임: '닉네임' 탭이 주인 명부(로그인·비로그인 공용). owner 칸에 주인 표시를 '|'로 이어 저장: 계정 u:… / 기기 c:… (모두 해시값).
+ *    처음 쓴 사람이 주인. 같은 사람이 로그인하면 그 기기의 닉네임에 계정이 덧붙어서, 로그아웃해도(그 기기) / 다른 기기에서 로그인해도 계속 쓸 수 있음.
+ *    다른 사람이 같은 닉네임(띄어쓰기·대소문자 무시)을 쓰면 막힘. 한 사람당 5개까지. 시트에서 행을 지우면 그 닉네임은 다시 비게 됨.
  *    '동네마실·운영자·관리자' 등 예약어는 관리자 키가 저장된 기기(관리자 페이지에 키를 넣은 브라우저)에서만 쓸 수 있음.
  *  - 정보 수정 제보(사진으로 운영시간 등 알려 주기): '정보수정' 탭. 관리자 페이지에서 고친 내용을 적고 '반영'하면 앱에 바로 보입니다.
  *  - 코드를 바꾼 뒤에는 setup 을 한 번 더 실행하고, 배포 → 배포 관리 → 수정 → 새 버전 으로 올리세요(주소 그대로).
@@ -296,6 +297,19 @@ function ownerOf(b) {
   const client = clip(b.client, 40);
   return { u, c: client ? 'c:' + sha(client).slice(0, 16) : '' };
 }
+const ownTokens = v => String(v || '').split('|').filter(Boolean);
+// 로그인할 때: 이 기기(c:)가 주인인 닉네임에 계정(u:)을 덧붙임. 계정이 가진 닉네임 이름들을 돌려줌.
+function linkNicks(uidTok, client) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('닉네임'); if (!sh || !uidTok) return [];
+  const c = client ? 'c:' + sha(clip(client, 40)).slice(0, 16) : '';
+  const data = sh.getDataRange().getValues(), head = data[0], oc = head.indexOf('owner'), nc = head.indexOf('name'), out = [];
+  for (let i = 1; i < data.length; i++) {
+    const t = ownTokens(data[i][oc]);
+    if (c && t.includes(c) && !t.includes(uidTok)) { t.push(uidTok); sh.getRange(i + 1, oc + 1).setValue(t.slice(-10).join('|')); }
+    if (t.includes(uidTok)) out.push(String(data[i][nc]));
+  }
+  return out;
+}
 function claimNick(b, name) {
   const key = nickKey(name);
   if (!key) return { ok: false, msg: '닉네임을 적어 주세요.' };
@@ -303,7 +317,7 @@ function claimNick(b, name) {
   if (reserved) return isAdmin(b.akey) ? { ok: true } : { ok: false, msg: '운영자용이라 쓸 수 없는 닉네임이에요. 다른 이름을 골라 주세요.' };
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('닉네임');
   if (!sh) return { ok: true }; // setup 전에는 막지 않음
-  const o = ownerOf(b), mine = v => !!v && (v === o.u || v === o.c);
+  const o = ownerOf(b), mine = v => ownTokens(v).some(t => t === o.u || t === o.c);
   if (!o.u && !o.c) return { ok: false, msg: '잠시 후 다시 해 주세요.' };
   const data = sh.getDataRange().getValues(), head = data[0], kc = head.indexOf('key'), oc = head.indexOf('owner');
   let count = 0;
@@ -311,13 +325,14 @@ function claimNick(b, name) {
     const owner = String(data[i][oc]);
     if (String(data[i][kc]) === key) {
       if (!mine(owner)) return { ok: false, msg: '이미 다른 분이 쓰는 닉네임이에요. 다른 이름을 골라 주세요.' };
-      if (o.u && owner !== o.u) sh.getRange(i + 1, oc + 1).setValue(o.u); // 로그인하면 기기 → 계정으로 옮김(다른 기기에서도 내 닉네임)
+      const t = ownTokens(owner), add = [o.u, o.c].filter(x => x && !t.includes(x)); // 계정·기기 표시를 덧붙여 어디서든 내 닉네임
+      if (add.length) sh.getRange(i + 1, oc + 1).setValue([...t, ...add].slice(-10).join('|'));
       return { ok: true };
     }
     if (mine(owner)) count++;
   }
   if (count >= 5) return { ok: false, msg: '닉네임은 한 사람당 5개까지 쓸 수 있어요. 쓰던 닉네임을 써 주세요.' };
-  append('닉네임', NICK_COLS, { key, name, owner: o.u || o.c, ts: new Date().toISOString() });
+  append('닉네임', NICK_COLS, { key, name, owner: [o.u, o.c].filter(Boolean).join('|'), ts: new Date().toISOString() });
   return { ok: true };
 }
 
@@ -506,16 +521,17 @@ function member(b) {
     const sub = verifyGoogle(b.idToken); if (!sub) return { ok: false, msg: '구글 로그인을 확인하지 못했어요.' };
     const uid = sha(salt + ':' + sub), token = Utilities.getUuid() + Utilities.getUuid(), th = sha(token);
     let i = findBy('uid', v => v === uid);
-    if (i < 0) { sh.appendRow(MEMBER_COLS.map(c => ({ uid, ts: now, saved: '[]', sessions: th, last: now })[c])); return { ok: true, session: token, saved: [], isNew: true }; }
+    const nicks = linkNicks('u:' + uid.slice(0, 24), b.client);
+    if (i < 0) { sh.appendRow(MEMBER_COLS.map(c => ({ uid, ts: now, saved: '[]', sessions: th, last: now })[c])); return { ok: true, session: token, saved: [], isNew: true, nicks }; }
     const sess = [th, ...String(data[i][col('sessions')] || '').split(',').filter(Boolean)].slice(0, 5);
     sh.getRange(i + 1, col('sessions') + 1).setValue(sess.join(','));
     sh.getRange(i + 1, col('last') + 1).setValue(now);
-    return { ok: true, session: token, saved: cleanSaved(safeJson(data[i][col('saved')])) };
+    return { ok: true, session: token, saved: cleanSaved(safeJson(data[i][col('saved')])), nicks };
   }
   const th = b.session ? sha(String(b.session)) : '';
   const i = th ? findBy('sessions', v => v.split(',').includes(th)) : -1;
   if (i < 0) return { ok: false, msg: '다시 로그인해 주세요.', relogin: true };
-  if (b.action === 'me') return { ok: true, saved: cleanSaved(safeJson(data[i][col('saved')])) };
+  if (b.action === 'me') return { ok: true, saved: cleanSaved(safeJson(data[i][col('saved')])), nicks: linkNicks('u:' + String(data[i][col('uid')]).slice(0, 24), b.client) };
   if (b.action === 'saveFav') { const s = cleanSaved(b.saved); sh.getRange(i + 1, col('saved') + 1).setValue(JSON.stringify(s)); sh.getRange(i + 1, col('last') + 1).setValue(now); return { ok: true, saved: s }; }
   if (b.action === 'logout') { sh.getRange(i + 1, col('sessions') + 1).setValue(String(data[i][col('sessions')]).split(',').filter(v => v && v !== th).join(',')); return { ok: true }; }
   if (b.action === 'leave') { sh.deleteRow(i + 1); return { ok: true, msg: '탈퇴했어요. 저장된 정보를 모두 지웠어요.' }; }
