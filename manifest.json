@@ -1,7 +1,8 @@
 {
+  "id": "./",
   "name": "동네마실",
   "short_name": "동네마실",
-  "description": "전국 5일장, 맨발걷기 황톳길, 캠핑장, 지역 축제를 날씨와 함께 보는 모바일 웹앱",
+  "description": "전국 5일장, 맨발걷기 황톳길, 캠핑장, 지역 축제를 날씨와 함께 보는 생활 앱",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -9,9 +10,24 @@
   "background_color": "#f6efe6",
   "theme_color": "#e5582e",
   "lang": "ko",
+  "dir": "ltr",
+  "categories": ["travel", "lifestyle", "weather"],
   "icons": [
     { "src": "assets/logo-120.png", "sizes": "120x120", "type": "image/png" },
+    { "src": "assets/logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "assets/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "assets/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "assets/logo-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/logo-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "assets/screens/home.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "오늘 열리는 장과 나들이 날씨" },
+    { "src": "assets/screens/walk.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "맨발걷기 황톳길" },
+    { "src": "assets/screens/market.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "5일장 장날 달력" },
+    { "src": "assets/screens/event.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "지역 축제·공연" }
+  ],
+  "shortcuts": [
+    { "name": "장날", "url": "./index.html#market", "icons": [{ "src": "assets/logo-192.png", "sizes": "192x192" }] },
+    { "name": "맨발길", "url": "./index.html#walk", "icons": [{ "src": "assets/logo-192.png", "sizes": "192x192" }] },
+    { "name": "축제", "url": "./index.html#event", "icons": [{ "src": "assets/logo-192.png", "sizes": "192x192" }] }
   ]
 }
