@@ -162,8 +162,9 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
 nav a{display:grid;place-items:center;gap:2px;padding:8px 0 10px;text-decoration:none;color:var(--sub);font-size:13px;min-height:56px}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav a[aria-current=page]{color:var(--gam);font-weight:700}
-dialog{border:0;padding:0;width:100%;max-width:520px;margin:auto auto 0;border-radius:24px 24px 0 0;background:var(--app);color:var(--ink);max-height:88vh}
+dialog{position:relative;border:0;padding:0;width:100%;max-width:520px;margin:auto auto 0;border-radius:24px 24px 0 0;background:var(--app);color:var(--ink);max-height:88vh}
 dialog::backdrop{background:#0008}
+.sheetx{position:absolute;top:10px;right:10px;z-index:5;width:36px;height:36px;border:0;border-radius:999px;background:var(--line);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 dialog.full{margin:0 auto;height:100dvh;max-height:100dvh;border-radius:0;overscroll-behavior:contain}
 .rvtop{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;background:var(--app);padding:10px 0;border-bottom:1px solid var(--line)}
 .rvtop>div{flex:1;display:grid}.rvtop b{font:22px/1.2 Jua,sans-serif}.rvtop small{color:var(--sub);font-size:13px}
@@ -267,7 +268,7 @@ h4 small{font-weight:400;color:var(--sub)}
   <a href="#event" data-v="event"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 3v4M15 3v4"/></svg>축제</a>
   <a href="#saved" data-v="saved"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>찜</a>
 </nav>
-<dialog id="sheet"><div class="sheet" id="sheetBody"></div></dialog>
+<dialog id="sheet"><button type="button" class="sheetx" data-closesheet="1" aria-label="닫기">✕</button><div class="sheet" id="sheetBody"></div></dialog>
 <dialog id="rvd" class="full" aria-label="후기 모아보기"><div class="sheet" id="rvBody"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <script type="module">
