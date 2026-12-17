@@ -429,7 +429,7 @@ let AIR=null;
 const airOn=(r,d)=>{const R=AIR?.regions?.[r&&r!=='all'?r:'서울'];return R?.[key(d)]};
 const GRADE_CLS={좋음:'g',보통:'m',나쁨:'b',매우나쁨:'b'};
 const uvTxt=v=>v==null?'':v<3?'낮음':v<6?'보통':v<8?'높음':v<11?'매우 높음':'위험';
-function airLine(r,d){const a=airOn(r,d);if(!a)return '';const p=[];if(a.pm10)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm10]||'m'}"></i>미세먼지 ${esc(a.pm10)}${a.pm10v!=null?` (${a.pm10v}㎍/㎥)`:''}</span>`);if(a.pm25)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm25]||'m'}"></i>초미세먼지 ${esc(a.pm25)}${a.pm25v!=null?` (${a.pm25v}㎍/㎥)`:''}</span>`);if(a.uv!=null)p.push(`<span class="sc"><i class="${a.uv<3?'g':a.uv<6?'m':'b'}"></i>자외선 ${a.uv} ${uvTxt(a.uv)}</span>`);return p.length?`<div class="scores">${p.join('')}</div>`:''}
+function airLine(r,d){const a=airOn(r,d);if(!a)return '';const p=[];if(a.pm10||a.pm10v!=null)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm10]||'m'}"></i>미세먼지${a.pm10?' '+esc(a.pm10):''}${a.pm10v!=null?` (${a.pm10v}㎍/㎥)`:''}</span>`);if(a.pm25||a.pm25v!=null)p.push(`<span class="sc"><i class="${GRADE_CLS[a.pm25]||'m'}"></i>초미세먼지${a.pm25?' '+esc(a.pm25):''}${a.pm25v!=null?` (${a.pm25v}㎍/㎥)`:''}</span>`);if(a.uv!=null)p.push(`<span class="sc"><i class="${a.uv<3?'g':a.uv<6?'m':'b'}"></i>자외선 ${a.uv} ${uvTxt(a.uv)}</span>`);return p.length?`<div class="scores">${p.join('')}</div>`:''}
 const fmtHour=t=>{const h=+t.slice(0,2),ap=h<12?'오전':'오후',h12=h%12||12;return `${ap} ${h12}시`};
 function hourlyBlock(w,d){
  if(!w?.hourly?.length)return '';

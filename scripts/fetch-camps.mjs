@@ -17,7 +17,7 @@ const getText = async u => { for (let t = 1; ; t++) { try { const r = await fetc
 const all = [];
 for (let page = 1; page < 200; page++) {
   const u = new URL('https://apis.data.go.kr/B551011/GoCamping/basedList');
-  u.search = new URLSearchParams({ serviceKey: KEY, MobileOS: 'ETC', MobileApp: '동네마실', _type: 'json', type: 'json', numOfRows: 100, pageNo: page });
+  u.search = new URLSearchParams({ serviceKey: KEY, MobileOS: 'ETC', MobileApp: '동네마실', _type: 'json', numOfRows: 100, pageNo: page });
   const txt = await getText(u);
   let j; try { j = JSON.parse(txt); } catch { throw new Error('JSON 아님: ' + txt.slice(0, 200)); }
   const root = j.response || j, body = root.body;
