@@ -695,7 +695,7 @@ function subBox(){
 function saved(){
  const box=accountBox();
  const all=[...MARKETS.map(x=>[x,mItem]),...WALKS.map(x=>[x,wItem]),...EVENTS.map(x=>[x,eItem]),...CAMPS.map(x=>[x,cItem])].filter(([x])=>S.saved.has(x.id));
- return `<h2>찜한 마실</h2>${settingsBox()}${box}${subBox()}<div class="list">${all.map(([x,f])=>f(x)).join('')||'<p class="empty">마음에 드는 장, 길, 축제에 하트를 눌러 두면 여기에 모여요.</p>'}</div>`;
+ return `<h2>찜한 마실</h2>${settingsBox()}${opsBox()}${box}${subBox()}<div class="list">${all.map(([x,f])=>f(x)).join('')||'<p class="empty">마음에 드는 장, 길, 축제에 하트를 눌러 두면 여기에 모여요.</p>'}</div>`;
 }
 // ── 구글 로그인: 찜을 기기끼리 맞추기 (서버엔 구글 고유번호를 바꾼 값만) ──
 let SESSION=store.get('session','');
@@ -859,6 +859,9 @@ function mergePlaces(){
  norm(MARKETS);norm(WALKS);norm(EVENTS);norm(CAMPS);
 }
 async function loadComm(){if(!CFG.reviewApi)return;try{const j=await (await fetch(CFG.reviewApi+'?action=list')).json();if(j.ok){COMM={fixes:[],discussions:[],...j};mergePlaces();fillSgg();if(!$('#sheet').open&&document.activeElement?.id!=='q')render()}}catch(e){}}
+let OPS=null; // 관리자 키가 있는 기기(운영자 본인)에서만 찜 탭에 운영관리 요약을 보여줌
+async function loadOps(){if(!AKEY||!CFG.reviewApi)return;try{const j=await (await fetch(CFG.reviewApi+'?action=admin&key='+encodeURIComponent(AKEY))).json();if(j.ok){OPS=j.stats;if(location.hash==='#saved')render()}}catch(e){}}
+const opsBox=()=>!AKEY||!OPS?'':`<div class="acct"><b>🛠 운영관리</b><div class="facts">${[['오늘 방문',OPS.visitsToday],['최근 7일 방문',OPS.visits7d],['최근 30일 방문',OPS.visits30d],['오늘 올라온 글',OPS.today],['공개 중 후기',OPS.reviews],['로그인 회원',OPS.members]].map(([l,v])=>`<div><b>${v??'-'}</b><span>${l}</span></div>`).join('')}</div></div>`;
 async function shrink(file){const img=await createImageBitmap(file);const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8)}
 const CONDS=['좋음','부드러움','촉촉함','질척함','딱딱함','반질반질 미끄러움','돌·모래 섞임','낙엽 많음','얼었음','공사 중'];
 const PARK=['편함','보통','불편'],FOOD=['맛있음','보통','아쉬움'];
@@ -1096,6 +1099,7 @@ if(cp?.camps?.length){const names=new Set(CAMPS.map(c=>c.n.replace(/\s/g,'')));C
 norm(MARKETS);norm(EVENTS);norm(CAMPS);fillSgg();LOADING=false;
 if(!$('#sheet').open&&document.activeElement?.id!=='q')render();
 loadComm();
+loadOps();
 startMember();
 const [ar,lk,pk,ft]=await later;
 if(ar)ARCH=ar;
