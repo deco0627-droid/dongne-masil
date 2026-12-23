@@ -769,8 +769,8 @@ let myCountry=null;
 async function country(){if(myCountry!==null)return myCountry;try{const r=await fetch('https://api.country.is/');myCountry=(await r.json()).country||''}catch(e){myCountry=''}return myCountry}
 const AKEY=(()=>{try{return localStorage.getItem('masil.admin.akey')||''}catch(e){return ''}})(); // 관리자 페이지에 키를 넣은 브라우저만
 async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({session:SESSION||undefined,akey:AKEY||undefined,...body,client:cid})});return r.json()}
-function pingVisit(){ // 날짜별 방문 합계만 셈(개인 식별 없음), 기기당 하루 한 번만
- if(!CFG.reviewApi)return;const today=key(new Date());if(store.get('visitDay','')===today)return;
+function pingVisit(){ // 날짜별 방문 합계만 셈(개인 식별 없음), 기기당 하루 한 번만. 관리자 키가 저장된 기기(운영자 본인)는 빼고 센다
+ if(!CFG.reviewApi||AKEY)return;const today=key(new Date());if(store.get('visitDay','')===today)return;
  store.set('visitDay',today);api({action:'visit'}).catch(()=>{})
 }
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
