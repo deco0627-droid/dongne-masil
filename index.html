@@ -628,7 +628,7 @@ async function doInstall(){
  toast('이 브라우저 메뉴에서 "홈 화면에 추가"를 찾아 주세요')
 }
 async function editNick(){const cur=store.get('nick','');const n=(prompt('글 쓸 때 쓸 닉네임을 입력해 주세요',cur)??'').trim();if(!n||n===cur)return;
- if(CFG.reviewApi){try{const akey=localStorage.getItem('masil.admin.akey')||'';const r=await api({action:'nick',name:n,akey});if(!r.ok){alert(r.msg||'쓸 수 없는 닉네임이에요.');return}}catch(e){}}
+ if(CFG.reviewApi){try{const r=await api({action:'nick',name:n});if(!r.ok){alert(r.msg||'쓸 수 없는 닉네임이에요.');return}}catch(e){}}
  store.set('nick',n);toast('닉네임을 저장했어요');render()}
 // ── 아침 날씨 요약 알림: '구독' 시트를 target='digest:지역' 으로 그대로 재사용 ──
 async function fcmToken(){
@@ -769,6 +769,10 @@ let myCountry=null;
 async function country(){if(myCountry!==null)return myCountry;try{const r=await fetch('https://api.country.is/');myCountry=(await r.json()).country||''}catch(e){myCountry=''}return myCountry}
 const AKEY=(()=>{try{return localStorage.getItem('masil.admin.akey')||''}catch(e){return ''}})(); // 관리자 페이지에 키를 넣은 브라우저만
 async function api(body){const r=await fetch(CFG.reviewApi,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({session:SESSION||undefined,akey:AKEY||undefined,...body,client:cid})});return r.json()}
+function pingVisit(){ // 날짜별 방문 합계만 셈(개인 식별 없음), 기기당 하루 한 번만
+ if(!CFG.reviewApi)return;const today=key(new Date());if(store.get('visitDay','')===today)return;
+ store.set('visitDay',today);api({action:'visit'}).catch(()=>{})
+}
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
 const flag=c=>/^[A-Z]{2}$/.test(c||'')?`<img class="flag" src="https://flagcdn.com/w40/${c.toLowerCase()}.png" alt="" width="20" height="15" loading="lazy">`:'';
@@ -1073,6 +1077,7 @@ const get=(p,ms=20000)=>{const once=()=>{const c=new AbortController(),t=setTime
 const later=Promise.all(['data/festival-archive.json','data/festival-links.json','data/parking.json','data/festivals-tour.json'].map(p=>get(p)));
 const [mk,wx,fe,td,wp,cf,aq,cp,wm]=await Promise.all(['data/markets.json','data/weather.json','data/festivals.json','data/tides.json','data/walks-public.json','data/config.json','data/air.json','data/camps.json','data/walks-manual.json'].map(p=>get(p)));
 if(cf)CFG=cf;
+pingVisit();
 if(fcmReady()&&S.subs.size)loadFCM().catch(()=>{});
 if(aq?.regions)AIR=aq;
 if(td?.stations)TIDES=td;

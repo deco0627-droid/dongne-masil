@@ -47,13 +47,14 @@ const DISCUSS_COLS = ['id', 'ts', 'target', 'targetName', 'name', 'country', 'te
 const MEMBER_COLS = ['uid', 'ts', 'saved', 'sessions', 'last'];
 const SUB_COLS = ['id', 'ts', 'target', 'token'];
 const NICK_COLS = ['key', 'name', 'owner', 'ts'];
+const VISIT_COLS = ['date', 'count'];
 const RESERVED_IN = ['동네마실', '운영자', '관리자', '운영진'], RESERVED_EQ = ['admin', 'administrator', 'manager', '매니저', '운영팀'];
 const SHEET = { review: '후기', place: '제보', fix: '정보수정', discuss: '토론' };
 const BAD = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', '좆', '존나', '졸라', '지랄', 'ㅈㄹ', '염병', '엿먹', '꺼져', '닥쳐', '미친놈', '미친년', '또라이', '찐따', '애미', '느금', '니미', 'fuck', 'shit', 'bitch', 'asshole'];
 
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['토론', DISCUSS_COLS], ['회원', MEMBER_COLS], ['구독', SUB_COLS], ['닉네임', NICK_COLS]].forEach(([name, cols]) => {
+  [['후기', REVIEW_COLS], ['제보', PLACE_COLS], ['정보수정', FIX_COLS], ['토론', DISCUSS_COLS], ['회원', MEMBER_COLS], ['구독', SUB_COLS], ['닉네임', NICK_COLS], ['방문', VISIT_COLS]].forEach(([name, cols]) => {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }
     else { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; cols.forEach(c => { if (!head.includes(c)) sh.getRange(1, sh.getLastColumn() + 1).setValue(c); }); }
@@ -103,6 +104,7 @@ function doPost(e) {
   if (b.action === 'clientLog') { dbg('CLIENT: ' + clip(String(b.msg || ''), 300)); return json({ ok: true }); }
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
+    if (b.action === 'visit') return json(trackVisit());
     if (b.action === 'report') return report(b);
     if (b.action === 'confirm') return json(confirmPlace(b));
     if (b.action === 'nick') return json(claimNick(b, clip(b.name, 20)));
@@ -129,10 +131,14 @@ function adminList(key) {
     photos: String(r.photos || '').split(' ').filter(Boolean), status: r.status || '', tz: r.tz || '', vpn: isTrue(r.vpn) });
   const rv = rows('후기'), pl = rows('제보'), fx = rows('정보수정'), ds = rows('토론');
   const today = new Date().toISOString().slice(0, 10), isToday = r => String(r.ts instanceof Date ? r.ts.toISOString() : r.ts).slice(0, 10) === today;
+  const vs = rows('방문'), cutoff7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10), cutoff30 = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  const sumSince = d => vs.filter(r => String(r.date) >= d).reduce((s, r) => s + (+r.count || 0), 0);
   return json({ ok: true,
     stats: { reviews: rv.filter(r => state(r) !== 'removed').length, places: pl.filter(r => state(r) !== 'removed').length, fixes: fx.filter(r => r.status === '반영').length,
       discussions: ds.filter(r => state(r) !== 'removed').length,
-      today: [...rv, ...pl, ...fx, ...ds].filter(isToday).length, members: Math.max(0, rows('회원').length), removed: rv.filter(r => state(r) === 'removed').length },
+      today: [...rv, ...pl, ...fx, ...ds].filter(isToday).length, members: Math.max(0, rows('회원').length), removed: rv.filter(r => state(r) === 'removed').length,
+      visitsToday: sumSince(today), visits7d: sumSince(cutoff7), visits30d: sumSince(cutoff30) },
+    visits: vs.map(r => ({ date: r.date, count: +r.count || 0 })).sort((a, b) => a.date.localeCompare(b.date)).slice(-30),
     badBuiltIn: BAD.length, badExtra: extraWords(),
     reported: [...rv.map(r => pick(r, 'review')), ...pl.map(r => pick(r, 'place')), ...ds.map(r => pick(r, 'discuss'))].filter(x => x.state === 'reported' || x.state === 'recheck'),
     recent: [...rv.filter(r => isTrue(r.public) && state(r) === 'shown').map(r => pick(r, 'review')), ...ds.filter(r => state(r) === 'shown').map(r => pick(r, 'discuss'))]
@@ -328,6 +334,16 @@ function linkNicks(uidTok, client) {
     if (t.includes(uidTok)) out.push(String(data[i][nc]));
   }
   return out;
+}
+// 누가 왔는지는 저장하지 않고, 날짜별 방문 합계만 1씩 늘림
+function trackVisit() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('방문');
+  if (!sh) return { ok: true }; // setup 전에는 막지 않음
+  const date = new Date().toISOString().slice(0, 10);
+  const data = sh.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) if (String(data[i][0]) === date) { sh.getRange(i + 1, 2).setValue((+data[i][1] || 0) + 1); return { ok: true }; }
+  sh.appendRow([date, 1]);
+  return { ok: true };
 }
 function claimNick(b, name) {
   const key = nickKey(name);
