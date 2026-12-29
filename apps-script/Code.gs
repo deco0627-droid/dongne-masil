@@ -16,8 +16,9 @@
  *  - 제보의 status 칸: 확인 대기 / 공공데이터 일치 / 주민 확인 / 확인됨 / 반려 (반려는 앱에서 숨김)
  *  - 제보는 올리는 즉시 앱 목록에 추가됨. 다른 기기 2곳이 '저도 확인했어요'를 누르면 확인 대기 → 주민 확인(앱에서 '확인됨').
  *    누른 기기는 confirmers 칸에 기기 번호를 바꾼 값(해시)으로만 남김. 올린 사람 본인 기기는 확인할 수 없음.
- *  - 닉네임: '닉네임' 탭이 주인 명부(로그인·비로그인 공용). owner 칸에 주인 표시를 '|'로 이어 저장: 계정 u:… / 기기 c:… (모두 해시값).
- *    처음 쓴 사람이 주인. 같은 사람이 로그인하면 그 기기의 닉네임에 계정이 덧붙어서, 로그아웃해도(그 기기) / 다른 기기에서 로그인해도 계속 쓸 수 있음.
+ *  - 닉네임: 후기·제보·토론·정보수정 모두 구글 로그인이 있어야 닉네임을 쓸 수 있음(로그인 안 하면 '로그인한 뒤에 글을 쓸 수 있어요' 응답).
+ *    '닉네임' 탭이 주인 명부. owner 칸에 계정 u:… 와 그 기기 c:… 를 '|'로 이어 저장(모두 해시값). 처음 쓴 사람이 주인이고, 같은 계정이면
+ *    다른 기기에서 로그인해도 계속 쓸 수 있음.
  *    다른 사람이 같은 닉네임(띄어쓰기·대소문자 무시)을 쓰면 막힘. 한 사람당 5개까지. 시트에서 행을 지우면 그 닉네임은 다시 비게 됨.
  *    '동네마실·운영자·관리자' 등 예약어는 관리자 키가 저장된 기기(관리자 페이지에 키를 넣은 브라우저)에서만 쓸 수 있음.
  *  - 제보 검증: 이름에 다른 종류 낱말(축제·시장·캠핑·맨발 등)이 있으면 종류를 다시 고르게 함(suggest). 장날은 끝자리 쌍(2·7), 축제는 날짜 순서·기간 확인.
@@ -350,10 +351,10 @@ function claimNick(b, name) {
   if (!key) return { ok: false, msg: '닉네임을 적어 주세요.' };
   const reserved = RESERVED_IN.some(w => key.includes(nickKey(w))) || RESERVED_EQ.includes(key);
   if (reserved) return isAdmin(b.akey) ? { ok: true } : { ok: false, msg: '운영자용이라 쓸 수 없는 닉네임이에요. 다른 이름을 골라 주세요.' };
+  const o = ownerOf(b), mine = v => ownTokens(v).some(t => t === o.u || t === o.c);
+  if (!o.u) return googleClientId() ? { ok: false, msg: '로그인한 뒤에 글을 쓸 수 있어요. 찜 탭에서 구글 로그인을 해 주세요.', needLogin: true } : { ok: false, msg: '잠시 후 다시 해 주세요.' };
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('닉네임');
   if (!sh) return { ok: true }; // setup 전에는 막지 않음
-  const o = ownerOf(b), mine = v => ownTokens(v).some(t => t === o.u || t === o.c);
-  if (!o.u && !o.c) return { ok: false, msg: '잠시 후 다시 해 주세요.' };
   const data = sh.getDataRange().getValues(), head = data[0], kc = head.indexOf('key'), oc = head.indexOf('owner');
   let count = 0;
   for (let i = 1; i < data.length; i++) {

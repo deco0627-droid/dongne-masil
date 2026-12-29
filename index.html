@@ -627,7 +627,7 @@ async function doInstall(){
  if(isIOS())return toast('공유 버튼(⬆) → "홈 화면에 추가"를 눌러 주세요');
  toast('이 브라우저 메뉴에서 "홈 화면에 추가"를 찾아 주세요')
 }
-async function editNick(){const cur=store.get('nick','');const n=(prompt('글 쓸 때 쓸 닉네임을 입력해 주세요',cur)??'').trim();if(!n||n===cur)return;
+async function editNick(){if(needLogin())return;const cur=store.get('nick','');const n=(prompt('글 쓸 때 쓸 닉네임을 입력해 주세요',cur)??'').trim();if(!n||n===cur)return;
  if(CFG.reviewApi){try{const r=await api({action:'nick',name:n});if(!r.ok){alert(r.msg||'쓸 수 없는 닉네임이에요.');return}}catch(e){}}
  store.set('nick',n);toast('닉네임을 저장했어요');render()}
 // ── 아침 날씨 요약 알림: '구독' 시트를 target='digest:지역' 으로 그대로 재사용 ──
@@ -700,6 +700,7 @@ function saved(){
 // ── 구글 로그인: 찜을 기기끼리 맞추기 (서버엔 구글 고유번호를 바꾼 값만) ──
 let SESSION=store.get('session','');
 const gReady=()=>!!(CFG.googleClientId&&CFG.reviewApi);
+function needLogin(){if(SESSION||!gReady())return false;if($('#sheet').open)$('#sheet').close();toast('로그인한 뒤에 글을 쓸 수 있어요');location.hash='#saved';return true}
 let gisP=null;
 function loadGIS(){if(!gReady())return Promise.reject();if(gisP)return gisP;gisP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onerror=no;sc.onload=()=>{google.accounts.id.initialize({client_id:CFG.googleClientId,callback:onGoogle,ux_mode:'popup',auto_select:false});ok()};document.head.appendChild(sc)});return gisP}
 async function onGoogle(resp){toast('로그인하는 중…');const r=await api({action:'login',idToken:resp.credential}).catch(()=>({}));if(!r.ok)return toast(r.msg||'로그인하지 못했어요');
@@ -716,7 +717,7 @@ function accountBox(){
  const keep=`<details class="what"><summary>로그인하면 무엇이 저장되나요?</summary><ul><li>구글 계정 고유번호를 알아볼 수 없게 바꾼 값과 찜 목록만 저장해요.</li><li>이메일·이름·사진·IP 주소는 저장하지 않아요.</li><li>회원 탈퇴를 누르면 서버에 있는 정보가 바로 지워져요.</li></ul><a href="privacy.html">개인정보 처리방침 전체 보기</a></details>`;
  if(!gReady())return `<div class="acct"><b>찜은 이 기기에 저장돼요</b><span>브라우저 기록(사이트 데이터)을 지우거나 기기를 바꾸면 찜이 사라질 수 있어요.</span></div>`;
  if(SESSION)return `<div class="acct"><b>구글 계정으로 로그인했어요</b><span>찜 ${S.saved.size}개가 서버에 보관돼요. 기록을 지우거나 휴대폰을 바꿔도 다시 로그인하면 그대로 보여요.</span><div class="acts2"><button data-logout="1">로그아웃</button><button data-leave="1" class="danger">회원 탈퇴</button></div>${keep}</div>`;
- return `<div class="acct"><b>찜이 사라지지 않게 하려면 로그인하세요</b><span>지금 찜은 이 기기 브라우저에만 저장돼요. 브라우저 기록을 지우거나 휴대폰을 바꾸면 사라져요. 구글로 로그인하면 찜이 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span>${keep}<label class="agree"><input type="checkbox" id="loginAgree"> 위 내용과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요</label><div id="gbtn" class="dim"></div></div>`}
+ return `<div class="acct"><b>후기·제보·토론 글을 쓰려면 로그인하세요</b><span>도배·사칭을 막기 위해 글쓰기는 구글 로그인이 있어야 할 수 있어요. 로그인하면 찜도 보관되어 휴대폰·PC 어디서든 똑같이 보여요.</span>${keep}<label class="agree"><input type="checkbox" id="loginAgree"> 위 내용과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요</label><div id="gbtn" class="dim"></div></div>`}
 // ── 토론방 푸시 알림 (Firebase Cloud Messaging) ──
 const fcmReady=()=>!!(CFG.firebase&&CFG.vapidKey&&CFG.reviewApi);
 const clientLog=m=>{try{fetch(CFG.reviewApi,{method:'POST',body:JSON.stringify({action:'clientLog',msg:m})}).catch(()=>{})}catch(e){}};
@@ -795,6 +796,7 @@ function discussBlock(x){
  return `<h4>토론방${list.length?` <small>${list.length}개</small>`:''}</h4><div class="rvs">${body}</div>${CFG.reviewApi?`<button class="wbtn" data-discuss="${x.id}">글쓰기</button>`:''}${subBtn}`;
 }
 function openDiscussWrite(id){
+ if(needLogin())return;
  const x=find(id);S.form={id};
  $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div><span class="kind">토론방 글쓰기</span><h3>${esc(x.n)}</h3>
  <form id="df" class="frm" novalidate><label for="f-name">닉네임</label><input id="f-name" maxlength="20" value="${esc(store.get('nick',''))}" autocomplete="nickname">
@@ -881,6 +883,7 @@ const formTail=back=>`<label for="f-photo">사진 (최대 3장)</label><input id
  <p class="msg" id="f-msg" role="status"></p>
  <div class="acts"><button type="button" ${back}>취소</button><button class="pri" type="submit" id="f-go">올리기</button></div></form>`;
 function openWrite(id){
+ if(needLogin())return;
  const x=find(id),walk=id[0]==='w';S.form={id,rating:0,cond:'',pk:'',fd:''};
  $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div><span class="kind">후기 쓰기</span><h3>${esc(x.n)}</h3>
  <form id="rf" class="frm" novalidate><label for="f-name">닉네임</label><input id="f-name" maxlength="20" value="${esc(store.get('nick',''))}" autocomplete="nickname">
@@ -896,6 +899,7 @@ function fixBlock(x){const l=(COMM.fixes||[]).filter(f=>f.target===x.id).sort((a
  return (l.length?`<h4>주민이 알려 준 최신 정보</h4><div class="fixes">${l.map(f=>`<div><b>${esc(f.field)}</b><span>${esc(f.answer)}</span><small>${fmtDate(f.ts)} · ${esc(f.name)}님 사진 제보, 관리자 확인</small></div>`).join('')}</div>`:'')
   +(CFG.reviewApi?`<button class="wbtn fixbtn" data-fix="${x.id}">시간·정보가 달라요? 사진 찍어 알려 주기</button>`:'');}
 function openFix(id){
+ if(needLogin())return;
  const x=find(id);S.form={id,field:''};
  $('#sheetBody').innerHTML=`<div class="grab" tabindex="-1" autofocus></div><span class="kind">정보 고쳐 주기</span><h3>${esc(x.n)}</h3>
  <p class="note" style="margin:0">안내판·현수막·공지문을 사진으로 찍어 올려 주세요. 관리자가 확인한 뒤 이 곳 정보에 반영해요.</p>
@@ -909,6 +913,7 @@ const KIND_RE={market:/시장|장터|오일장|[0-9]\s*일장|장날|직거래|�
 const kindGuess=(kind,n)=>{n=String(n||'');if(KIND_RE[kind]?.test(n))return '';return Object.keys(KIND_RE).find(k=>k!==kind&&KIND_RE[k].test(n))||''};
 const switchBtn=k=>{$('#f-msg').insertAdjacentHTML('beforeend',` <button type="button" class="wbtn" data-switchkind="${k}">${KIND[k]} 제보로 바꾸기</button>`)};
 function openPlace(kind){
+ if(needLogin())return;
  S.form={kind};const f=kind==='market'?`<label for="p-days">장날 (끝자리)</label><input id="p-days" placeholder="예: 2·7" maxlength="10">`
   :kind==='festival'?`<div class="two"><div><label for="p-start">시작일</label><input id="p-start" type="date"></div><div><label for="p-end">종료일</label><input id="p-end" type="date"></div></div>`
   :kind==='camp'?`<label for="p-type">구분 (예: 글램핑, 카라반, 일반야영장)</label><input id="p-type" maxlength="20" placeholder="예: 글램핑"><label for="p-fee">이용요금 (선택)</label><input id="p-fee" maxlength="40" placeholder="예: 1박 5만원~">`
