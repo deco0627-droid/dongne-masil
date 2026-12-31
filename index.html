@@ -681,6 +681,7 @@ function settingsBox(){
   <div class="setrow"><span>닉네임</span><button data-nick="1">${store.get('nick','')?esc(store.get('nick','')):'설정 안 함'} · 변경</button></div>
   ${fcmReady()?`<div class="setrow"><span>아침 날씨 요약 알림${digestOn?` <small style="color:var(--sub)">· ${esc(store.get('digestTarget','').slice(7))}</small>`:''}</span><button data-digest="1">${digestOn?'끄기':'매일 아침 받기'}</button></div>`:''}
   ${isStandalone()?'':`<div class="setrow"><span>앱으로 설치</span><button data-install="1">${isIOS()?'설치 방법 보기':'홈 화면에 추가'}</button></div>`}
+  <a href="guide.html">📽 앱 소개 영상 보기 (1분)</a>
   <a href="privacy.html">개인정보 처리방침</a>
   <p class="note" style="margin:10px 0 0">© 2026 동네마실 · 만든 사람: 동네마실 운영자<br>서비스 화면·그림·문구의 무단 복제와 배포를 금지해요. 공공데이터는 각 기관의 이용 조건을 따라요.</p>
  </div>`;

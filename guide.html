@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<!-- © 2026 동네마실 운영자. All rights reserved. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>동네마실 소개</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/logo-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6efe6,#1d1714);--app:light-dark(#ffffff,#26201c);--card:light-dark(#fff,#2f2823);--line:light-dark(#eee3d6,#3d342d);
+--ink:light-dark(#2a211b,#f3ebe2);--sub:light-dark(#76695e,#b9aa9b);
+--gam:#e5582e;--gam2:light-dark(#fde7dc,#4a2a1d);--soil:light-dark(#2f6b4f,#7cc49d);--soil2:light-dark(#e2f0e7,#203a2d);--plum:light-dark(#7b3f8c,#d7a3e4);--plum2:light-dark(#f2e4f6,#3a2540);
+--camp:light-dark(#1f7a6c,#6fcab8);--camp2:light-dark(#dcf3ef,#1f3d38)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+#wrap{max-width:520px;margin:0 auto;height:100%;background:var(--app);display:flex;flex-direction:column;box-shadow:0 0 0 1px var(--line);position:relative}
+#bars{display:flex;gap:4px;padding:10px 14px 0}
+#bars div{flex:1;height:4px;border-radius:999px;background:var(--line);overflow:hidden}
+#bars div i{display:block;height:100%;width:0;background:var(--gam);border-radius:999px}
+#bars div.done i{width:100%!important;transition:none}
+#top{display:flex;align-items:center;gap:8px;padding:8px 10px 0}
+.logo2{font:20px/1 Jua,sans-serif;color:var(--gam);flex:1}
+#close{min-width:40px;min-height:40px;border-radius:999px;border:none;background:transparent;color:var(--sub);font-size:20px;cursor:pointer}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;position:relative;padding:10px 26px;min-height:0}
+.slide{position:absolute;inset:10px 26px;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;animation:in .5s ease both}
+.slide.show{display:flex}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.icowrap{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-size:48px;flex:none}
+.slide h2{font:30px/1.2 Jua,sans-serif;margin:0}
+.slide p{font-size:18px;color:var(--ink);margin:0;max-width:40ch}
+.tap{position:absolute;inset:0;z-index:1;display:flex}
+.tap span{flex:1}
+#ctrl{display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+#ctrl button{min-width:52px;min-height:52px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+#play{background:var(--gam);color:#fff;border-color:var(--gam);min-width:64px;min-height:64px;font-size:24px}
+#tip{margin:0 16px 12px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px dashed var(--line);color:var(--sub);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div id="wrap">
+ <div id="bars"></div>
+ <div id="top"><span class="logo2">동네마실 소개</span><button id="close" aria-label="닫기" onclick="location.href='index.html'">✕</button></div>
+ <div id="stage">
+  <div class="tap"><span onclick="go(-1)"></span><span onclick="go(1)"></span></div>
+ </div>
+ <p id="tip">💡 이 화면을 녹화하면(윈도우 Win+Alt+R, 아이폰·안드로이드 화면 녹화) 그대로 1분 소개 영상이 돼요. ▶ 눌러 시작하세요.</p>
+ <div id="ctrl">
+  <button id="prev" aria-label="이전" onclick="go(-1)">⏮</button>
+  <button id="play" aria-label="재생" onclick="toggle()">▶</button>
+  <button id="next" aria-label="다음" onclick="go(1)">⏭</button>
+  <button id="restart" aria-label="처음부터" onclick="restart()">🔁</button>
+ </div>
+</div>
+<script>
+const SLIDES=[
+ {icon:'🏘️',bg:'var(--gam2)',title:'동네마실',text:'안녕하세요, 동네마실입니다. 우리 동네 장날, 맨발길, 캠핑장, 축제 정보를 한곳에 모아 보여주는 생활 앱이에요.'},
+ {icon:'💡',bg:'var(--plum2)',title:'왜 만들었나요',text:'지역 정보가 여기저기 흩어져 있어서, 주민이 직접 확인하고 알려주는 동네 생활 정보를 한곳에 모으려고 만들었어요.'},
+ {icon:'🌤️',bg:'var(--soil2)',title:'무엇을 볼 수 있나요',text:'날짜를 고르면 그날 열리는 장과 나들이 날씨 점수, 물때표, 지도 길찾기까지 한 번에 확인할 수 있어요.'},
+ {icon:'📝',bg:'var(--camp2)',title:'제보는 이렇게',text:'잘못된 정보나 새 소식은 제보 버튼으로 알려주세요. 사진과 설명을 올리면 확인 후 바로 반영돼요.'},
+ {icon:'🔐',bg:'var(--gam2)',title:'로그인이 필요해요',text:'도배나 사칭을 막기 위해, 후기·제보·토론 글을 쓰려면 구글 로그인이 필요해요.'},
+ {icon:'🔒',bg:'var(--plum2)',title:'개인정보는 최소로',text:'로그인해도 이메일, 이름, 사진은 저장하지 않아요. 계정 번호를 알아볼 수 없게 바꾼 값만 저장하고, IP 주소도 받지 않아요.'},
+ {icon:'👋',bg:'var(--soil2)',title:'둘러보세요',text:'지금 바로 우리 동네를 둘러보세요. 동네마실이었습니다.'}
+];
+const stage=document.getElementById('stage'),bars=document.getElementById('bars'),playBtn=document.getElementById('play');
+SLIDES.forEach((s,i)=>{
+ const d=document.createElement('div');d.className='slide';d.id='s'+i;
+ d.innerHTML=`<div class="icowrap" style="background:${s.bg}">${s.icon}</div><h2>${s.title}</h2><p>${s.text}</p>`;
+ stage.appendChild(d);
+ const bar=document.createElement('div');bar.innerHTML='<i></i>';bars.appendChild(bar);
+});
+let idx=0,playing=false,timer=null,voices=[],voice=null;
+function loadVoice(){voices=speechSynthesis.getVoices();voice=voices.find(v=>v.lang&&v.lang.startsWith('ko'))||null}
+if('speechSynthesis' in window){loadVoice();speechSynthesis.onvoiceschanged=loadVoice}
+function clearTimer(){if(timer){clearTimeout(timer);timer=null}try{speechSynthesis.cancel()}catch(e){}}
+function setBars(){[...bars.children].forEach((b,i)=>{
+ const bar=b.firstElementChild;b.classList.remove('done');bar.style.transition='none';bar.style.width='0%';
+ if(i<idx){b.classList.add('done')}
+})}
+function show(){
+ document.querySelectorAll('.slide').forEach((el,i)=>el.classList.toggle('show',i===idx));
+ setBars();
+}
+function runBar(ms){
+ const bar=bars.children[idx].firstElementChild;
+ requestAnimationFrame(()=>{bar.style.transition=`width ${ms}ms linear`;bar.style.width='100%'});
+}
+function speak(text,ms){
+ clearTimer();
+ if('speechSynthesis' in window && voice){
+  const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.voice=voice;u.rate=1;
+  u.onend=()=>{if(playing)advance()};
+  u.onerror=()=>{timer=setTimeout(()=>{if(playing)advance()},ms)};
+  speechSynthesis.speak(u);
+  timer=setTimeout(()=>{if(playing)advance()},ms+4000); // 음성 실패 대비 안전장치
+ }else{
+  timer=setTimeout(()=>{if(playing)advance()},ms);
+ }
+}
+function estMs(text){return Math.max(4000,text.length*190)}
+function playCurrent(){
+ const s=SLIDES[idx],ms=estMs(s.text);
+ runBar(playing?ms:0);
+ if(playing)speak(s.text,ms);
+}
+function advance(){ if(idx<SLIDES.length-1){idx++;show();playCurrent()} else {pause()} }
+function go(d){ clearTimer(); idx=Math.min(SLIDES.length-1,Math.max(0,idx+d)); show(); if(playing)playCurrent(); }
+function toggle(){ playing=!playing; playBtn.textContent=playing?'⏸':'▶'; if(playing)playCurrent(); else clearTimer(); }
+function pause(){ playing=false; playBtn.textContent='▶'; clearTimer(); }
+function restart(){ clearTimer(); idx=0; show(); if(!playing)toggle(); else playCurrent(); }
+show();
+</script>
+</body>
+</html>
