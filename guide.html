@@ -39,6 +39,9 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-
 #ctrl button{min-width:52px;min-height:52px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
 #play{background:var(--gam);color:#fff;border-color:var(--gam);min-width:64px;min-height:64px;font-size:24px}
 #tip{margin:0 16px 12px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px dashed var(--line);color:var(--sub);font-size:13px;text-align:center}
+#opts{display:flex;gap:10px;justify-content:center;padding:0 16px 10px}
+#opts button{flex:1;max-width:160px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
+#opts button[aria-pressed="false"]{color:var(--sub);background:var(--bg)}
 </style>
 </head>
 <body>
@@ -48,7 +51,11 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-
  <div id="stage">
   <div class="tap"><span onclick="go(-1)"></span><span onclick="go(1)"></span></div>
  </div>
- <p id="tip">💡 이 화면을 녹화하면(윈도우 Win+Alt+R, 아이폰·안드로이드 화면 녹화) 그대로 1분 소개 영상이 돼요. ▶ 눌러 시작하세요.</p>
+ <p id="tip">💡 이 화면을 녹화하면(윈도우 Win+Alt+R, 아이폰·안드로이드 화면 녹화) 음성과 배경 음악이 함께 나오는 1분 소개 영상이 돼요. ▶ 눌러 시작하세요.</p>
+ <div id="opts">
+  <button id="voiceBtn" aria-pressed="true" onclick="toggleVoice()">🔊 음성 켜짐</button>
+  <button id="musicBtn" aria-pressed="true" onclick="toggleMusicBtn()">🎵 음악 켜짐</button>
+ </div>
  <div id="ctrl">
   <button id="prev" aria-label="이전" onclick="go(-1)">⏮</button>
   <button id="play" aria-label="재생" onclick="toggle()">▶</button>
@@ -73,10 +80,47 @@ SLIDES.forEach((s,i)=>{
  stage.appendChild(d);
  const bar=document.createElement('div');bar.innerHTML='<i></i>';bars.appendChild(bar);
 });
-let idx=0,playing=false,timer=null,voices=[],voice=null;
+let idx=0,playing=false,timer=null,voices=[],voice=null,voiceOn=true,musicOn=true;
 function loadVoice(){voices=speechSynthesis.getVoices();voice=voices.find(v=>v.lang&&v.lang.startsWith('ko'))||null}
 if('speechSynthesis' in window){loadVoice();speechSynthesis.onvoiceschanged=loadVoice}
 function clearTimer(){if(timer){clearTimeout(timer);timer=null}try{speechSynthesis.cancel()}catch(e){}}
+
+// 배경 음악: 저작권 걱정 없이 코드로 직접 만든 잔잔한 반주(코드 진행 위에 핑거스냅 느낌의 아르페지오)
+const BASEVOL=0.16;
+const CHORDS=[[261.63,329.63,392.00],[196.00,246.94,293.66],[220.00,261.63,329.63],[174.61,220.00,261.63]];
+let actx=null,musicGain=null,musicTimer=null,musicStep=0;
+function ensureAudio(){
+ if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();musicGain=actx.createGain();musicGain.gain.value=BASEVOL;musicGain.connect(actx.destination)}
+ if(actx.state==='suspended')actx.resume();
+}
+function pluck(freq,t,dur,vol){
+ const o=actx.createOscillator(),g=actx.createGain();
+ o.type='triangle';o.frequency.value=freq;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+ o.connect(g);g.connect(musicGain);
+ o.start(t);o.stop(t+dur+0.05);
+}
+function musicLoop(){
+ if(!musicOn||!actx)return;
+ const t=actx.currentTime+0.05,chord=CHORDS[musicStep%CHORDS.length];
+ pluck(chord[0]/2,t,2.2,0.1);
+ chord.forEach((f,i)=>pluck(f,t+i*0.5,1.1,0.12));
+ musicStep++;
+ musicTimer=setTimeout(musicLoop,2000);
+}
+function startMusic(){if(!musicOn)return;ensureAudio();if(musicTimer)return;musicGain.gain.setTargetAtTime(BASEVOL,actx.currentTime,0.2);musicLoop()}
+function stopMusic(){clearTimeout(musicTimer);musicTimer=null}
+function duckMusic(low){if(!musicGain)return;musicGain.gain.setTargetAtTime(low?0.05:BASEVOL,actx.currentTime,0.4)}
+function toggleVoice(){
+ voiceOn=!voiceOn;const b=document.getElementById('voiceBtn');
+ b.setAttribute('aria-pressed',voiceOn);b.textContent=voiceOn?'🔊 음성 켜짐':'🔈 음성 꺼짐';
+ if(!voiceOn)try{speechSynthesis.cancel()}catch(e){}
+}
+function toggleMusicBtn(){
+ musicOn=!musicOn;const b=document.getElementById('musicBtn');
+ b.setAttribute('aria-pressed',musicOn);b.textContent=musicOn?'🎵 음악 켜짐':'🎵 음악 꺼짐';
+ if(musicOn){if(playing)startMusic()}else{stopMusic()}
+}
 function setBars(){[...bars.children].forEach((b,i)=>{
  const bar=b.firstElementChild;b.classList.remove('done');bar.style.transition='none';bar.style.width='0%';
  if(i<idx){b.classList.add('done')}
@@ -91,12 +135,13 @@ function runBar(ms){
 }
 function speak(text,ms){
  clearTimer();
- if('speechSynthesis' in window && voice){
+ if(voiceOn && 'speechSynthesis' in window && voice){
+  duckMusic(true);
   const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.voice=voice;u.rate=1;
-  u.onend=()=>{if(playing)advance()};
-  u.onerror=()=>{timer=setTimeout(()=>{if(playing)advance()},ms)};
+  u.onend=()=>{duckMusic(false);if(playing)advance()};
+  u.onerror=()=>{duckMusic(false);timer=setTimeout(()=>{if(playing)advance()},ms)};
   speechSynthesis.speak(u);
-  timer=setTimeout(()=>{if(playing)advance()},ms+4000); // 음성 실패 대비 안전장치
+  timer=setTimeout(()=>{duckMusic(false);if(playing)advance()},ms+4000); // 음성 실패 대비 안전장치
  }else{
   timer=setTimeout(()=>{if(playing)advance()},ms);
  }
@@ -109,9 +154,9 @@ function playCurrent(){
 }
 function advance(){ if(idx<SLIDES.length-1){idx++;show();playCurrent()} else {pause()} }
 function go(d){ clearTimer(); idx=Math.min(SLIDES.length-1,Math.max(0,idx+d)); show(); if(playing)playCurrent(); }
-function toggle(){ playing=!playing; playBtn.textContent=playing?'⏸':'▶'; if(playing)playCurrent(); else clearTimer(); }
-function pause(){ playing=false; playBtn.textContent='▶'; clearTimer(); }
-function restart(){ clearTimer(); idx=0; show(); if(!playing)toggle(); else playCurrent(); }
+function toggle(){ playing=!playing; playBtn.textContent=playing?'⏸':'▶'; if(playing){ensureAudio();startMusic();playCurrent()} else {clearTimer();stopMusic()} }
+function pause(){ playing=false; playBtn.textContent='▶'; clearTimer(); stopMusic(); }
+function restart(){ clearTimer(); idx=0; show(); if(!playing){toggle()} else {musicStep=0;stopMusic();startMusic();playCurrent()} }
 show();
 </script>
 </body>
